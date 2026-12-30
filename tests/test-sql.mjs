@@ -1,0 +1,126 @@
+/*
+ * Tut supabase/tutto.sql, was die App von ihm erwartet – und kommt wirklich niemand an die Tabellen?
+ * Läuft gegen ein echtes Postgres (tests/datenbank.mjs), als Rolle anon wie die App.
+ */
+import { check, gleich, fertig } from './pruefen.mjs';
+import { neueDatenbank } from './datenbank.mjs';
+
+const D = await neueDatenbank();
+const ruf = async (name, params) => (await D.ruf(name, params));
+const gut = async (name, params) => { const r = await D.ruf(name, params); if (r.status !== 200) throw new Error(`${name}: ${r.body.message}`); return r.body; };
+const CODE = 'abcd-efgh-jkmn', KIM = 'pkim0000000000001', JO = 'pjo00000000000002';
+const stand = (x) => ({ f: 1, phase: 'lobby', plaetze: [], spiel: null, x });
+
+// ---- Tisch aufmachen und lesen
+gleich('neu', await gut('tutto_neu', { p_code: CODE, p_wer: KIM, p_stand: stand(1) }), { gibt: true, version: 1, bild: 0 });
+let r = await gut('tutto_lesen', { p_code: CODE, p_wer: JO });
+check('lesen: Stand, Version, keine Bilder', r.gibt && r.version === 1 && r.stand.x === 1 && r.bilder.length === 0 && r.bild === 0, r);
+check('lesen: beide sind da', r.anwesend[KIM] === 0 && r.anwesend[JO] === 0, r.anwesend);
+r = await gut('tutto_lesen', { p_code: CODE, p_wer: JO, p_version: 1, p_bild: 0 });
+check('lesen mit bekannter Version: kein Stand', r.gibt && !('stand' in r) && r.version === 1);
+r = await gut('tutto_lesen', { p_code: 'ABCD-EFGH-JKMN', p_wer: JO, p_version: 0 });
+check('der Code gilt groß wie klein', r.gibt && r.stand.x === 1);
+gleich('unbekannter Tisch', await gut('tutto_lesen', { p_code: 'zzzz-zzzz-zzzz', p_wer: JO }), { gibt: false });
+r = await ruf('tutto_neu', { p_code: CODE, p_wer: JO, p_stand: stand(9) });
+check('Code vergeben', r.status === 400 && /Code vergeben/.test(r.body.message), r);
+
+// ---- schreiben: nur auf der geltenden Version
+r = await gut('tutto_schreiben', { p_code: CODE, p_wer: KIM, p_version: 1, p_stand: stand(2), p_bilder: [{ art: 'zug' }, { art: 'karte' }], p_bild: 0 });
+gleich('schreiben', r, { gibt: true, ok: true, version: 2, bild: 2 });
+r = await gut('tutto_schreiben', { p_code: CODE, p_wer: JO, p_version: 1, p_stand: stand(3), p_bilder: [{ art: 'wurf' }], p_bild: 0 });
+check('zu spät: abgelehnt, mit dem neuen Stand und den Bildern', r.ok === false && r.gibt && r.version === 2 && r.stand.x === 2 && r.bilder.length === 2 && r.bilder[0].nr === 1 && r.bilder[1].art === 'karte', r);
+r = await gut('tutto_schreiben', { p_code: CODE, p_wer: JO, p_version: 2, p_stand: stand(3), p_bilder: [{ art: 'wurf' }], p_bild: 2 });
+gleich('danach auf der neuen Version: angenommen', r, { gibt: true, ok: true, version: 3, bild: 3 });
+r = await gut('tutto_lesen', { p_code: CODE, p_wer: KIM, p_version: 2, p_bild: 2 });
+check('lesen: nur das neue Bild', r.bilder.length === 1 && r.bilder[0].nr === 3 && r.bilder[0].art === 'wurf' && r.stand.x === 3, r);
+r = await gut('tutto_schreiben', { p_code: CODE, p_wer: KIM, p_version: 3, p_stand: stand(4) });
+gleich('schreiben ohne Bilder', r, { gibt: true, ok: true, version: 4, bild: 3 });
+gleich('schreiben an einen Tisch, den es nicht gibt', await gut('tutto_schreiben', { p_code: 'zzzz-zzzz-zzzz', p_wer: KIM, p_version: 1, p_stand: stand(1) }), { gibt: false, ok: false });
+
+// ---- es bleiben die letzten 80 Bilder, die Nummern laufen weiter
+let version = 4;
+for (let i = 0; i < 3; i++) {
+  r = await gut('tutto_schreiben', { p_code: CODE, p_wer: KIM, p_version: version, p_stand: stand(5), p_bilder: Array.from({ length: 40 }, (x, k) => ({ art: 'wurf', k })), p_bild: 0 });
+  version = r.version;
+}
+check('Bilder: Nummer läuft weiter', r.bild === 123);
+r = await gut('tutto_lesen', { p_code: CODE, p_wer: JO, p_version: 0, p_bild: 0 });
+check('Bilder: die letzten 80, in Reihenfolge', r.bilder.length === 80 && r.bilder[0].nr === 44 && r.bilder[79].nr === 123 && r.bilder.every((b, i) => i === 0 || b.nr === r.bilder[i - 1].nr + 1));
+check('Bilder: in der Tabelle liegen nicht mehr', (await D.sql('select jsonb_array_length(bilder) as n from tutto_tisch')).rows[0].n === 80);
+
+// ---- Grenzen
+r = await ruf('tutto_schreiben', { p_code: CODE, p_wer: KIM, p_version: version, p_stand: { x: 'a'.repeat(12001) } });
+check('Stand zu groß', r.status === 400 && /Stand zu groß/.test(r.body.message), r);
+r = await ruf('tutto_schreiben', { p_code: CODE, p_wer: KIM, p_version: version, p_stand: [1, 2] });
+check('Stand muss ein Objekt sein', r.status === 400 && /Stand zu groß/.test(r.body.message));
+r = await ruf('tutto_schreiben', { p_code: CODE, p_wer: KIM, p_version: version, p_stand: stand(1), p_bilder: Array.from({ length: 81 }, () => ({})) });
+check('zu viele Bilder', r.status === 400 && /zu viele Bilder/.test(r.body.message));
+r = await ruf('tutto_schreiben', { p_code: CODE, p_wer: KIM, p_version: version, p_stand: stand(1), p_bilder: [1, 'x'] });
+check('Bilder müssen Objekte sein', r.status === 400 && /zu viele Bilder/.test(r.body.message));
+r = await ruf('tutto_schreiben', { p_code: CODE, p_wer: KIM, p_version: version, p_stand: stand(1), p_bilder: [{ t: 'x'.repeat(40000) }] });
+check('Bilder zu groß', r.status === 400 && /zu viele Bilder/.test(r.body.message));
+check('nach den Fehlversuchen unverändert', (await gut('tutto_lesen', { p_code: CODE, p_wer: KIM })).version === version);
+for (const code of ['abcd-efgh', 'abcd_efgh_jkmn', 'abcdefghjkmn', '', "a'; drop table tutto_tisch; --"]) {
+  r = await ruf('tutto_lesen', { p_code: code, p_wer: KIM });
+  check(`ungültiger Code „${code.slice(0, 14)}“`, r.status === 400 && /ungültiger Code/.test(r.body.message), r);
+}
+for (const wer of ['kurz', 'MIT-GROSS-UND-STRICH', 'x'.repeat(41), '']) {
+  r = await ruf('tutto_lesen', { p_code: CODE, p_wer: wer });
+  check(`ungültige Kennung „${wer.slice(0, 12)}“`, r.status === 400 && /ungültige Kennung/.test(r.body.message), r);
+}
+
+// ---- Anwesenheit
+await D.sql("update tutto_da set zuletzt = now() - interval '47 seconds' where wer = $1", [JO]);
+r = await gut('tutto_lesen', { p_code: CODE, p_wer: KIM, p_version: version, p_bild: 123 });
+check('Anwesenheit: Sekunden seit dem letzten Nachsehen', r.anwesend[JO] === 47 && r.anwesend[KIM] <= 1, r.anwesend);
+await D.sql("update tutto_da set zuletzt = now() - interval '11 minutes' where wer = $1", [JO]);
+r = await gut('tutto_lesen', { p_code: CODE, p_wer: KIM, p_version: version, p_bild: 123 });
+check('Anwesenheit: nach zehn Minuten nicht mehr dabei', !(JO in r.anwesend));
+for (let i = 0; i < 45; i++) await gut('tutto_lesen', { p_code: CODE, p_wer: `pgast${String(i).padStart(10, '0')}` });
+check('Anwesenheit: höchstens 40 Kennungen je Tisch', (await D.sql('select count(*)::int as n from tutto_da')).rows[0].n === 40);
+
+// ---- Rechte: nur die drei Funktionen, und nur für anon
+for (const tab of ['tutto_tisch', 'tutto_da']) {
+  for (const rolle of ['anon', 'authenticated', 'service_role']) {
+    let zu = false;
+    await D.sql(`set role ${rolle}`);
+    try { await D.sql(`select * from ${tab} limit 1`); } catch { zu = true; }
+    await D.sql('reset role');
+    check(`${rolle} kommt nicht an ${tab}`, zu);
+  }
+  check(`${tab}: Zeilensicherheit an`, (await D.sql('select relrowsecurity as an from pg_class where relname = $1', [tab])).rows[0].an === true);
+}
+for (const [name, params] of [['tutto_raum', { p_code: CODE }], ['tutto_wer', { p_wer: KIM }], ['tutto_pruefe_stand', { p_stand: {} }], ['tutto_blick', { p_code: CODE }]]) {
+  r = await ruf(name, params);
+  check(`Helfer ${name} ist von außen zu`, r.status !== 200, r);
+}
+for (const rolle of ['authenticated', 'service_role']) {
+  r = await D.ruf('tutto_lesen', { p_code: CODE, p_wer: KIM }, rolle);
+  check(`tutto_lesen nur für anon, nicht für ${rolle}`, r.status !== 200);
+}
+const funktionen = (await D.sql("select proname, prosecdef, proconfig from pg_proc where proname like 'tutto\\_%' order by proname")).rows;
+gleich('genau diese Funktionen', funktionen.map((f) => f.proname), ['tutto_blick', 'tutto_lesen', 'tutto_neu', 'tutto_pruefe_stand', 'tutto_raum', 'tutto_schreiben', 'tutto_wer']);
+check('alle mit festem Suchpfad', funktionen.every((f) => (f.proconfig || []).some((c) => c.startsWith('search_path='))));
+gleich('mit den Rechten des Besitzers laufen nur die drei', funktionen.filter((f) => f.prosecdef).map((f) => f.proname), ['tutto_lesen', 'tutto_neu', 'tutto_schreiben']);
+check('in der Tabelle steht nicht der Code, sondern sein Hash', (await D.sql('select tisch from tutto_tisch')).rows.every((z) => /^[0-9a-f]{64}$/.test(z.tisch)));
+
+// ---- die Datei lässt sich noch einmal einspielen, die Tische bleiben
+await D.einspielen();
+r = await gut('tutto_lesen', { p_code: CODE, p_wer: KIM });
+check('zweimal einspielen: Tisch und Rechte bleiben', r.gibt && r.version === version);
+
+// ---- aufräumen und Obergrenzen
+await D.sql("update tutto_tisch set geaendert = now() - interval '31 days'");
+await gut('tutto_neu', { p_code: 'neu1-neu1-neu1', p_wer: KIM, p_stand: stand(1) });
+gleich('nach 30 Tagen ohne Änderung ist ein Tisch weg', await gut('tutto_lesen', { p_code: CODE, p_wer: KIM }), { gibt: false });
+check('… mit seiner Anwesenheit', (await D.sql('select count(*)::int as n from tutto_da')).rows[0].n === 1);
+await D.sql("insert into tutto_tisch (tisch, stand, angelegt) select 'x' || g, '{}'::jsonb, now() - interval '2 hours' from generate_series(1, 240) g");
+for (let i = 0; i < 59; i++) await gut('tutto_neu', { p_code: `voll-voll-${String(i).padStart(4, '0')}`, p_wer: KIM, p_stand: stand(1) });
+r = await ruf('tutto_neu', { p_code: 'voll-voll-9999', p_wer: KIM, p_stand: stand(1) });
+check('Server voll beim 301. Tisch', r.status === 400 && /Server voll/.test(r.body.message), r);
+await D.sql("delete from tutto_tisch where tisch like 'x%'");
+r = await ruf('tutto_neu', { p_code: 'voll-voll-9999', p_wer: KIM, p_stand: stand(1) });
+check('zu viele neue Tische in einer Stunde', r.status === 400 && /zu viele neue Tische/.test(r.body.message), r);
+
+await D.zu();
+fertig('SQL');

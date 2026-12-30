@@ -1,0 +1,163 @@
+/*
+ * Das Training im Browser, am Handy (360 × 740): Karten und Würfe sind vorgegeben, damit jede Szene genau
+ * das zeigt, was sie zeigen soll. Was der Coach sagen muss, rechnet der Test mit dem Solver selbst aus.
+ */
+import { check, gleich, fertig } from './pruefen.mjs';
+import { starteBrowser, starteServer, handy, APP_URL, text } from './browser.mjs';
+import { STAPEL, spielRechnung, pruefeAuswahl } from '../js/logik.js';
+import { bewerte } from '../js/coach.js';
+import { trainingsTisch } from '../js/tisch.js';
+
+const server = await starteServer();
+const browser = await starteBrowser();
+
+/** Zufallswerte, die genau diese Karte bzw. diese Augen ergeben. */
+const K = (id) => { let n = 0; for (const k of STAPEL) { if (k.id === id) return (n + 0.5) / 56; n += k.anzahl; } throw new Error(id); };
+const W = (...augen) => augen.map((a) => (a - 0.5) / 6);
+const gibVor = (seite, werte) => seite.evaluate((w) => { const q = w.slice(); window.__TUTTO_TEST.zufall(() => (q.length ? q.shift() : Math.random())); }, werte);
+/** Was der Coach zu dieser Entscheidung sagen muss. */
+function urteil({ karte, punkte = 0, wurf, pos, aktion, a = 0, b = 0, posRunde = 0, schluss = false }) {
+  const dp = spielRechnung(a / 50, b / 50, posRunde, schluss);
+  return bewerte({ karte, punkte, wurf, liegt: [], klee: 0 }, dp, { a, b, pos: posRunde, schluss }, pruefeAuswahl(wurf, pos), aktion).text.titel;
+}
+const breite = (seite) => seite.evaluate(() => document.documentElement.scrollWidth);
+const dranBin = (seite) => seite.waitForFunction(() => !document.getElementById('alle-knopf').hidden, null, { timeout: 15000 });
+const wuerfel = (seite, pos) => seite.locator(`#wurf [data-pos="${pos}"]`);
+const gedrueckt = (seite) => seite.evaluate(() => [...document.querySelectorAll('#wurf .w')].map((w) => (w.getAttribute('aria-pressed') === 'true' ? 1 : 0)).join(''));
+
+// ---------- Startseite ----------
+const h = await handy(browser);
+const s = h.seite;
+await s.goto(APP_URL);
+check('Startseite: Titel und beide Wege', (await text(s, '.marke h1')) === 'Tutto' && await s.locator('#tisch-neu').isVisible() && (await text(s, '#training-knopf')) === 'Training starten');
+check('Startseite: nichts ragt über den Rand', (await breite(s)) <= 360, await breite(s));
+check('Startseite: kein alter Tisch, keine Fehlermeldung', !(await s.locator('#start-zurueck').isVisible()) && !(await s.locator('#start-meldung').isVisible()));
+await s.click('[data-blatt="blatt-regeln"]');
+check('Regeln gehen auf', await s.locator('#blatt-regeln').isVisible() && /Plus\/Minus/.test(await text(s, '#blatt-regeln')) && /inoffizielle/.test(await text(s, '#blatt-regeln')));
+await s.click('#blatt-regeln [data-zu]');
+check('… und wieder zu', !(await s.locator('#schleier').isVisible()));
+
+// ---------- Szene 1: Bonus 600, Wurf 1 5 2 2 3 4 – zu früh aufgehört ----------
+// Im Training zieht die Karte von selbst – deshalb stehen alle Karten und Würfe der vier Szenen vorab fest
+// (dazwischen zieht der Bot jedes Mal eine Stop-Karte).
+await gibVor(s, [
+  K('600'), ...W(1, 5, 2, 2, 3, 4), K('stop'),
+  K('x2'), ...W(1, 1, 1, 5, 5, 5), K('stop'),
+  K('strasse'), ...W(1, 2, 3, 3, 3, 3), ...W(4, 5, 6), K('stop'),
+  K('300'), ...W(2, 2, 2, 2, 5, 6),
+]);
+await s.click('#training-knopf');
+await dranBin(s);
+check('Spieltisch: Karte 600, sechs Würfel, du bist dran', (await s.locator('#karte').getAttribute('data-art')) === 'bonus' && /600/.test(await text(s, '#karte')) && (await s.locator('#wurf .w').count()) === 6 && /Du bist dran/.test(await text(s, '#ansage')));
+check('Coach wartet auf die erste Entscheidung', await s.locator('#coach').isVisible() && /erste Entscheidung/.test(await text(s, '#urteil-grund')));
+check('Knöpfe sind zu, solange nichts gewählt ist', await s.locator('#k-links').isDisabled() && await s.locator('#k-rechts').isDisabled());
+await wuerfel(s, 2).click();
+gleich('eine einzelne 2 lässt sich nicht wählen', await gedrueckt(s), '000000');
+await wuerfel(s, 0).click();
+check('die 1 gewählt: 100 Punkte, weiter mit 5', (await gedrueckt(s)) === '100000' && /100 Punkte/.test(await text(s, '#wurf-hinweis')) && /5 Würfel/.test(await text(s, '#k-rechts')) && /100 aufschreiben/.test(await text(s, '#k-links')));
+await s.click('#alle-knopf');
+check('Alles Gültige: die 1 und die 5', (await gedrueckt(s)) === '110000' && /150 aufschreiben/.test(await text(s, '#k-links')));
+await s.click('#k-links');
+await s.waitForFunction(() => document.getElementById('urteil-titel').textContent !== 'Coach');
+const soll1 = urteil({ karte: '600', wurf: [1, 5, 2, 2, 3, 4], pos: [0, 1], aktion: 'stopp' });
+check(`Coach: „${soll1}“ für Aufhören mit 150`, soll1 === 'Nicht optimal' && (await text(s, '#urteil-titel')) === soll1, await text(s, '#urteil-titel'));
+check('Coach zeigt, was besser war, mit Begründung und Zahlen', (await s.locator('#vergleich .wer').count()) === 2 && /Besser/.test(await text(s, '#vergleich')) && (await text(s, '#urteil-grund')).length > 40 && /Gewinnchance/.test(await text(s, '#urteil-zahlen')) && /Prozentpunkte/.test(await text(s, '#urteil-marke')));
+await s.waitForFunction(() => document.querySelector('#tafel .spieler .punkte').textContent === '150');
+check('150 Punkte aufgeschrieben', true);
+
+// ---------- Szene 2: ×2 mit Tutto ----------
+await dranBin(s);            // der Bot hatte eine Stop-Karte
+check('der Bot hatte Stop: wieder du, Runde 2', /Runde 2/.test(await text(s, '#ansage')));
+await s.click('#alle-knopf');
+check('Tutto erkannt: verdoppeln, aufhören oder neue Karte', /verdoppelt/.test(await text(s, '#wurf-hinweis')) && /3\.000 aufschreiben/.test(await text(s, '#k-links')) && /Neue Karte/.test(await text(s, '#k-rechts')));
+const soll2 = urteil({ karte: 'x2', wurf: [1, 1, 1, 5, 5, 5], pos: [0, 1, 2, 3, 4, 5], aktion: 'stopp', a: 150, b: 0 });
+await s.click('#k-links');
+await s.waitForFunction(() => document.querySelectorAll('#tafel .spieler .punkte')[0].textContent === '3.150');
+check(`Coach: „${soll2}“ für Aufhören nach dem Tutto`, (await text(s, '#urteil-titel')) === soll2, await text(s, '#urteil-titel'));
+check('Verlauf zählt zwei Entscheidungen', /Verlauf \(2\)/.test(await text(s, '#verlauf-knopf')));
+
+// ---------- Szene 3: Straße ----------
+await dranBin(s);
+await wuerfel(s, 2).click(); await wuerfel(s, 3).click();
+gleich('Straße: von gleichen Zahlen nur eine', await gedrueckt(s), '000100');
+await s.click('#alle-knopf');
+check('Straße: alle neuen Zahlen, nur Weiterwürfeln', (await gedrueckt(s)) === '111000' && /3 neue Zahlen/.test(await text(s, '#wurf-hinweis')) && !(await s.locator('#k-links').isVisible()) && /3 Würfel/.test(await text(s, '#k-rechts')));
+await s.click('#k-rechts');
+await dranBin(s);
+check('Straße: die Karte zeigt, was schon liegt', (await s.locator('#karte .k-reihe i.da').count()) === 3 && (await s.locator('#seite svg').count()) === 3);
+await s.click('#alle-knopf');
+check('Straße fertig: 2.000', /Straße ist fertig/.test(await text(s, '#wurf-hinweis')) && /2\.000 aufschreiben/.test(await text(s, '#k-links')));
+await s.click('#k-links');
+await s.waitForFunction(() => document.querySelectorAll('#tafel .spieler .punkte')[0].textContent === '5.150');
+
+// ---------- Szene 4: Drillinge gehen zu dritt ----------
+await dranBin(s);
+await wuerfel(s, 0).click();
+gleich('Drilling: ein Tipp wählt drei', await gedrueckt(s), '111000');
+await wuerfel(s, 3).click();
+gleich('die vierte 2 allein geht nicht', await gedrueckt(s), '111000');
+await wuerfel(s, 1).click();
+gleich('ein Tipp wählt alle drei wieder ab', await gedrueckt(s), '000000');
+await wuerfel(s, 4).click();
+check('eine 5: 50 Punkte', /50 Punkte/.test(await text(s, '#wurf-hinweis')));
+check('nichts ragt über den Rand', (await breite(s)) <= 360, await breite(s));
+
+// ---------- Neu laden: Spiel und Verlauf sind noch da ----------
+await s.reload();
+await dranBin(s);
+check('nach dem Neuladen: derselbe Stand, derselbe Wurf, der Verlauf', (await text(s, '#tafel .spieler:first-child .punkte')) === '5.150' && (await s.locator('#wurf .w').count()) === 6 && /Verlauf \(4\)/.test(await text(s, '#verlauf-knopf')) && (await text(s, '#urteil-titel')) !== 'Coach');
+await s.click('#verlauf-knopf');
+check('Verlauf: vier Einträge mit Urteil', (await s.locator('#verlauf-liste li').count()) === 4 && (await text(s, '#ver-anzahl')) === '4');
+await s.locator('#verlauf-liste button').last().click();
+check('Verlauf: ein Tipp zeigt die Entscheidung wieder', (await text(s, '#urteil-titel')) === soll1 && /Entscheidung 1 von 4/.test(await text(s, '#urteil-ort')));
+
+// ---------- Menü ----------
+await s.click('#menue-knopf');
+check('Menü im Training: Bilanz und Tempo, nichts vom Tisch', await s.locator('#menue-bilanz').isVisible() && await s.locator('#tempo-sofort').isVisible() && !(await s.locator('#menue-spieler').isVisible()) && !(await s.locator('#menue-verlassen').isVisible()) && (await text(s, '#bil-quote')).length > 0);
+await s.click('#neu-knopf');
+check('Neues Spiel fragt nach, wenn eins läuft', await s.locator('#neu-frage').isVisible());
+await s.click('#blatt-menue [data-zu]');
+await s.click('#menue-knopf');
+await s.click('#menue-start');
+check('zur Startseite: Training lässt sich fortsetzen', await s.locator('#s-start').isVisible() && (await text(s, '#training-knopf')) === 'Training fortsetzen');
+
+// ---------- Letzter Zug und Ende ----------
+const { stand } = trainingsTisch({ id: 'pxxxxxxxxxxxxxxx', name: 'Du' }, 1);
+Object.assign(stand.spiel, { stand: [5900, 2000], dran: 0, runde: 7, zugNr: 14 });
+await s.evaluate((d) => { localStorage.setItem('tutto.training', JSON.stringify(d)); localStorage.setItem('tutto.coach', JSON.stringify({ verlauf: [], zeige: -1, bilanz: { spiele: 4, siege: 1, entscheidungen: 10, optimal: 8 }, gezaehlt: false })); }, { stand, naechsterStarter: 0 });
+await s.reload();
+await gibVor(s, [K('200'), ...W(1, 2, 2, 3, 3, 4)]);
+await s.click('#training-knopf');
+await dranBin(s);
+check('5.900 zu 2.000: du bist als Zweiter der Runde dran', (await text(s, '#tafel .spieler:first-child .punkte')) === '5.900' && /Runde 7/.test(await text(s, '#ansage')));
+await wuerfel(s, 0).click();
+await s.click('#k-links');
+await s.waitForSelector('#blatt-ende:not([hidden])');
+check('Ende: Du gewinnst mit 6.000', (await text(s, '#ende-h')) === 'Du gewinnst' && /6\.000/.test(await text(s, '#ende-rang li:first-child')) && (await text(s, '#ende-rang li:first-child .wer')) === 'Du');
+check('Ende: Coach-Zahlen und Knöpfe fürs Training', await s.locator('#ende-zahlen').isVisible() && (await text(s, '#ende-neu')) === 'Neues Spiel' && !(await s.locator('#ende-lobby').isVisible()) && (await text(s, '#ende-anzahl')) === '1');
+await s.click('#blatt-ende [data-zu]');
+check('nach dem Schließen: Ergebnis steht da und lässt sich wieder öffnen', /Du gewinnst/.test(await text(s, '#warte')) && await s.locator('#warte-knopf').isVisible());
+await s.click('#menue-knopf');
+check('Bilanz: ein Spiel und ein Sieg mehr', (await text(s, '#bil-spiele')) === '5' && (await text(s, '#bil-siege')) === '2');
+await s.click('#neu-knopf');
+await s.waitForFunction(() => document.querySelector('#tafel .spieler .punkte').textContent === '0' && document.getElementById('schleier').hidden);
+check('Neues Spiel: Runde 1, Verlauf leer', (await text(s, '#verlauf-knopf')) === 'Verlauf' && /Runde 1/.test(await text(s, '#ansage')));
+
+// ---------- Zwei ganze Partien über die Knöpfe ----------
+await gibVor(s, []);
+let partien = 0;
+for (let i = 0; i < 4000 && partien < 2; i++) {
+  if (await s.locator('#blatt-ende').isVisible()) { partien++; if (partien < 2) await s.click('#ende-neu'); else break; continue; }
+  if (await s.locator('#alle-knopf').isVisible()) {
+    await s.click('#alle-knopf');
+    const l = s.locator('#k-links');
+    if (await l.isVisible() && await l.isEnabled() && Math.random() < 0.45) await l.click(); else await s.click('#k-rechts');
+  } else await s.waitForTimeout(5);
+}
+check('zwei ganze Partien über die Knöpfe gespielt', partien === 2, partien);
+check('dabei kein Fehler in der Seite', h.fehler.length === 0, h.fehler.slice(0, 3));
+check('nichts ragt über den Rand (Ergebnis offen)', (await breite(s)) <= 360);
+
+await browser.close();
+server.close();
+fertig('Training im Browser');

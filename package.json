@@ -1,0 +1,16 @@
+{
+  "name": "tutto",
+  "private": true,
+  "type": "module",
+  "description": "Nur für die Tests. Die App selbst hat keine Abhängigkeiten und keinen Bauschritt.",
+  "scripts": {
+    "lint": "eslint js sw.js tests werkzeug",
+    "test": "node tests/lauf.mjs",
+    "serve": "node tests/server.mjs 8097"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.5.10",
+    "eslint": "9.39.5",
+    "playwright": "1.64.1"
+  }
+}

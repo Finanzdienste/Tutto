@@ -1,0 +1,4 @@
+node_modules/
+# Bildschirmfotos aus Testläufen
+.testlauf/
+__pycache__/

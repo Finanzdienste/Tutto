@@ -1,0 +1,124 @@
+# Hinweise für Claude
+
+## Ultracode-Empfehlung
+Bevor du mit einer Aufgabe anfängst: Wenn sie sich für einen Workflow eignet
+(dieselbe Arbeit über viele Dateien, eine Prüfung über das ganze Projekt oder
+eine Aufgabe, die zu groß für einen einzelnen Agenten ist), schlag mir in einem
+Satz vor, sie mit „ultracode“ laufen zu lassen, und warte auf meine Antwort.
+Bei normalen Aufgaben erwähnst du Ultracode nicht.
+
+## Modell und Aufwand – immer konkret
+Tobi, 16.11.2026: „Sowas sollst du immer konkret mit angeben“ – und: „So eine
+nachricht gibst du mir irgendwie nur in diesen chat, nicht in den anderen.“
+Was gerade läuft, zeigt `get_session` (`model`, `effort_level`,
+`flag_settings.ultracode`).
+- **Nur melden, wenn etwas zu ändern ist** (Tobi, 26.11.2026: „Dass Opus okay
+  ist brauch ich nicht zu wissen, ich brauch nur zu wissen wenn was geändert
+  werden muss“): Kein Schlusssatz mehr wie „passt – nichts umstellen“. Sollte
+  etwas umgestellt werden (Modell, Aufwand, neuer Chat), am Ende ein Satz mit
+  Grund und dem genauen Befehl.
+- **Neuer Chat – fast nie** (Tobi, 27.11.2026: „Also eigentlich brauch man
+  doch nie nen neuen chat oder?“ – „Dann lass die Regel doch ändern“): Wird
+  der Verlauf voll, fasst die Sitzung ihn bei etwa 90 % von selbst zusammen,
+  und es geht weiter (am 27.11. von 79 % auf 27 %); das ist nicht schlechter
+  als ein neuer Chat (Tobi, 26.11.: „dass hier Infos zusammengefasst wurden
+  ist schlechter als bei nem neuen chat komplett von 0 zu beginnen?“ – nein).
+  Darum keine Meldung nach Prozent mehr – bis 27.11. hieß es „ab etwa 80 %“
+  (26.11.: „in allen Chats bescheid geben wenn ein neuer Chat nötig ist“),
+  das kam kurz vor der Zusammenfassung und war überflüssig. Einen neuen Chat
+  nur vorschlagen, wenn du merkst, dass du mit veraltetem oder
+  widersprüchlichem Stand arbeitest, oder bei einem anderen Projekt – dann
+  vorher alles Offene in die Dateien schreiben und einen kurzen Starttext
+  zum Einfügen mitgeben. Die Schwelle der Zusammenfassung bleibt (Tobi
+  fragte nach 95 %): Sie braucht selbst Platz, und eine einzige große
+  Ausgabe (Testlauf, Bilder) kann Zehntausende Tokens haben.
+- Rätst du von etwas ab (Ultracode, ein anderes Modell), sag, was stattdessen
+  gilt.
+- **Mehr** – vorschlagen und auf meine Antwort warten: `/model fable` mit
+  `/effort high`, wenn eine Ursache nach dem ersten Durchgang unklar bleibt
+  oder ein Fehler nach einer Korrektur wiederkommt. Fable kostet kein Nutzungsguthaben (Tobi, 26.11.2026; Guthaben kostet nur
+  die Claude-API). Ist der Aufwand gerade gesenkt, zuerst zurück auf
+  `/effort max`.
+- **Weniger** – erledigen und am Ende sagen: Für reine Texte, README und
+  Daten reicht `/effort high` (oder `medium`); für eine einzelne schwere Frage
+  genügt dann „ultrathink“ in meiner Nachricht.
+- Lieber den Aufwand senken als das Modell wechseln, und nicht hin und her:
+  Nach einem Modellwechsel wird der ganze Verlauf ohne Zwischenspeicher neu
+  gelesen.
+- `/fast` (dasselbe Modell schneller, kostet Guthaben extra) nur, wenn ich auf
+  etwas warte, das eilt.
+
+## Offline zuerst
+Tobi, 22.11.2026: „Generell sollen all meine Apps auch so weit wie möglich
+offline funktionieren.“ Das gilt für jede Änderung und jede neue Funktion:
+- Was ohne Netz gehen kann, geht ohne Netz: App-Hülle und zuletzt geladene
+  Daten liegen im Vorrat von `sw.js`, ebenso Bilder und Kartenkacheln, die
+  man schon gesehen hat.
+- Änderungen ohne Netz werden lokal gemerkt und von selbst nachgeschickt –
+  beim Ereignis `online`, beim nächsten Abgleich und beim nächsten Start.
+  Nichts geht verloren, nichts kommt doppelt an, und was sich inzwischen
+  anderswo geändert hat, wird zusammengeführt statt überschrieben.
+- Was nur mit Netz geht, wird ohne Netz vorgemerkt und läuft von selbst,
+  sobald Netz da ist – Tobi, 22.11.2026: „sowas wie mails senden könnte er sich
+  doch vormerken und dann machen sobald er internet hat“. Also Mails senden,
+  KI-Aufträge und Ähnliches: sichtbar „wartet auf Netz“ (mit „Nicht senden“),
+  vor dem Ausführen gegen den neuesten Stand geprüft, nie doppelt. Braucht es
+  eine Anmeldung, die nur nach einem Tipp aufgeht (Google), reicht dann ein Tipp.
+  Nur was sich nicht vormerken lässt (neue Angebote, eine Suche, Push), sagt
+  ohne Netz in einem Satz, dass es Netz braucht; der Rest bleibt benutzbar.
+- Neue Funktionen bekommen einen Test ohne Netz (Server aus oder Anfragen
+  abbrechen – Playwrights `setOffline()` schneidet die Anfragen des Service
+  Workers nicht ab).
+
+## Das Projekt
+Tutto ist eine PWA für Tobi und seine Familie: das Würfel- und Kartenspiel Tutto, jeder am eigenen Handy
+(Online-Tisch über Supabase, zwei bis sechs Plätze, freie Plätze spielen Bots), dazu ein Training gegen den Bot
+mit einem Coach, der jede Entscheidung mit einem Solver bewertet. Live unter
+https://finanzdienste.github.io/Tutto/ – GitHub Pages baut von `main`. Vanilla-ES-Module ohne Build.
+Inoffizielle Umsetzung, eigene Gestaltung; das Spiel ist von Abacusspiele. Regeln, Online-Tisch, Solver und
+Aufbau stehen ausführlich in README.md: vor größeren Änderungen den passenden Abschnitt lesen.
+
+## Wie Tobi arbeiten will
+- Deutsch, knapp und direkt; offen sagen, was nicht geht und warum.
+- Fertig bauen, testen, veröffentlichen – dann in wenigen Sätzen sagen, was sich geändert hat. Er nutzt die App
+  fast nur am Handy (Android, Samsung, Chrome).
+- So viel wie möglich selbst machen (auch Supabase, siehe unten); Tobi nur lassen, was nur er tun kann oder
+  entscheidet. Was er selbst tun muss, als genaue Klickfolge.
+- Geschmacksfragen und alles, was alle am Tisch trifft (Adresse der App, Regeln, Neuinstallation), entscheidet er.
+- `README.md` ist das Gedächtnis: jede Entscheidung mit Tobis Zitat, was gilt, warum, und wo es geprüft wird.
+
+## Befehle
+- Alle Tests: `node tests/lauf.mjs` – startet selbst einen Server auf Port 8097, vorher keinen eigenen dort
+  laufen lassen. Einzeln: `node tests/lauf.mjs spiel sql`.
+- Ein Browsertest von Hand: `node tests/test-online.mjs` (startet den Server selbst, wenn keiner läuft).
+- Lint: `npm run -s lint`.
+- Nach jedem Push: CI „Prüfung“ (Linter und alle Tests) muss grün sein. package.json pinnt Playwright 1.64.1.
+  Passt der vorinstallierte Browser einer Cloud-Sitzung nicht dazu („Executable doesn't exist …“): alle Tests
+  mit `TUTTO_CHROMIUM=/opt/pw-browsers/chromium` starten.
+- Der Solver gegen die Tabelle, ein paar Minuten: `node werkzeug/partien.mjs 3000` (README „Der Solver“).
+
+## Regeln für Änderungen
+- Nach jeder Änderung an einer Datei aus `SHELL` (sw.js): `VERSION` in `sw.js` und `FASSUNG` in `js/app.js`
+  zusammen hochzählen (t2, t3, …); neue Dateien in `SHELL`. `tests/test-app.mjs` prüft beides.
+- Verhalten ändert sich → Tests anpassen oder ergänzen. Die Browsertests lesen Texte und Kennungen
+  (`#warte-text`, `#k-rechts`, `[data-pos]` …).
+- Regeln und Rechnung gehören zusammen: `js/logik.js`, `js/daten.js` und `werkzeug/solver.c` rechnen mit
+  denselben Regeln. Wer eine Regel ändert, muss den Solver neu laufen lassen und `js/daten.js` neu bauen
+  (README „Der Solver“) – sonst urteilt der Coach falsch. `js/daten.js` nie von Hand ändern.
+- Der Stand eines Online-Tischs (`js/tisch.js`, Feld `f` = FORMAT) wandert zwischen Handys mit verschiedenen
+  Fassungen der App. Neue Felder so, dass alte Fassungen sie mittragen; was alte Fassungen nicht verstehen
+  können, braucht ein höheres FORMAT (dann sagt die alte App „neu laden“ und fasst den Tisch nicht an).
+- Was vom Tisch kommt, ist fremde Eingabe: Namen nur als Text (`textContent`), Würfel nur über `wuerfelSVG`
+  (begrenzt auf 1 bis 6), Karten nur über die bekannten Kennungen. `tests/test-app.mjs` prüft das grob.
+- Gestaltung „Spieltisch“ (Kommentar oben in css/tutto.css): Farben nur als Variablen, in beiden Blöcken (hell
+  und dunkel). Eigene Zeichnungen für Würfel und Karten – keine Bilder, Logos oder Texte des Originalspiels.
+- Öffentliches Repo: keine echten Namen anderer Leute, nichts Privates, keine Schlüssel. Tests nutzen „Kim“,
+  „Jo“ und „Lea“, Gastgeber ist „Tobi“. Der service_role-Schlüssel von Supabase gehört nie in die App.
+- Supabase (supabase/tutto.sql, Projekt vjyohppohmvhhxgwouti – dasselbe wie Freizeit, Boxenstopp und Meine
+  Apps, also nur Dinge mit `tutto_` anfassen): Das SQL spielt Claude selbst über den Supabase-Connector als
+  Migration ein, nachdem `node tests/lauf.mjs sql sitzung` grün ist. Die Datei lässt sich beliebig oft
+  ausführen; danach die Sicherheitshinweise des Projekts ansehen (get_advisors).
+- Lehnt ein Sicherheitsfilter eine Aktion ab: nicht umgehen, Tobi sagen, was blockiert ist.
+- Lange Hintergrundjobs über eine PID-Datei beenden, nie mit `pkill -f` (das trifft die eigene Shell).
+- Workflow-Dateien (.github/workflows): Manche Cloud-Sitzungen dürfen sie nicht pushen – dann ohne sie pushen
+  und Tobi sagen, dass er die Datei auf GitHub hochladen muss.

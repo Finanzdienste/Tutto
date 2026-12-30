@@ -1,0 +1,109 @@
+/*
+ * Der Bot: Für zwei Plätze muss seine Rechnung genau die des Solvers sein; mit mehr Plätzen muss er
+ * jede Partie regelgerecht zu Ende spielen und in den klaren Lagen das Offensichtliche tun.
+ */
+import { check, fertig, fester } from './pruefen.mjs';
+import { spielRechnung } from '../js/logik.js';
+import { mehrRechnung, neuerBot } from '../js/bot.js';
+import { neuesSpiel, zieheKarte, setzeZufall, zufallsZahl, rechenLage, pruefeWahl, erlaubteAktionen } from '../js/spiel.js';
+
+// ---- zu zweit: dieselbe Rechnung wie js/logik.js, Zahl für Zahl
+{
+  const z = fester(3);
+  let groesste = 0, faelle = 0;
+  const vergleiche = (a, b, pos, schluss) => {
+    const alt = spielRechnung(a, b, pos, schluss);
+    const neu = mehrRechnung([a, b], 0, pos === 0 ? [1] : [], schluss);
+    faelle++;
+    if (alt.I !== neu.I || alt.mmax !== neu.mmax) { groesste = 1; return; }
+    for (let i = 0; i < alt.U.length; i++) groesste = Math.max(groesste, Math.abs(alt.U[i] - neu.U[i]));
+    for (let m = 0; m < alt.mmax; m++) for (let i = 0; i <= alt.I; i++) groesste = Math.max(groesste, Math.abs(alt.NEU[m][i] - neu.NEU[m][i]), Math.abs(alt.stopp[m][i] - neu.stopp[m][i]));
+  };
+  for (let i = 0; i < 40; i++) vergleiche(Math.floor(z() * 120), Math.floor(z() * 120), i % 2, false);
+  for (const [a, b] of [[0, 0], [119, 119], [0, 119], [119, 0], [100, 100], [20, 0], [0, 20], [60, 70]]) { vergleiche(a, b, 0, false); vergleiche(a, b, 1, false); }
+  for (let i = 0; i < 20; i++) vergleiche(Math.floor(z() * 150), 120 + Math.floor(z() * 60), 1, true);
+  for (const [a, b] of [[119, 120], [0, 180], [125, 120], [120, 120], [100, 125]]) vergleiche(a, b, 1, true);
+  check(`zu zweit gleich dem Solver (${faelle} Stände)`, groesste === 0, groesste);
+}
+
+// ---- klare Lagen mit mehreren Plätzen
+{
+  // Letzter Zug, zwei kommen noch: Knapp vorn zu liegen reicht nicht sicher.
+  const knapp = mehrRechnung([100, 124, 118, 110], 0, [2, 3], true);
+  const allein = mehrRechnung([100, 124, 118, 110], 0, [], true);
+  check('letzter Zug ohne Nachfolger: vorn = gewonnen', allein.stopp[0][25] === 1 && allein.stopp[0][24] === 0.5 && allein.stopp[0][23] === 0);
+  check('letzter Zug mit Nachfolgern: vorn ist noch kein Sieg', knapp.stopp[0][25] > 0.3 && knapp.stopp[0][25] < 0.9, knapp.stopp[0][25]);
+  check('… und mehr Vorsprung ist mehr wert', knapp.stopp[0][60] > knapp.stopp[0][25]);
+  // 6.000 aufschreiben, während noch jemand kommt
+  const erster = mehrRechnung([110, 100, 90], 0, [1, 2], false);
+  check('6.000 als Erster von dreien: zwei können noch kontern', erster.stopp[0][10] < 0.95 && erster.stopp[0][10] > 0.5, erster.stopp[0][10]);
+  const letzter = mehrRechnung([110, 100, 90], 0, [], false);
+  check('6.000 als Letzter der Runde: gewonnen', letzter.stopp[0][10] === 1);
+  // Plus/Minus trifft alle Führenden
+  const pm = mehrRechnung([40, 80, 80, 10], 0, [1, 2, 3], false);
+  check('Plus/Minus: drei Stufen, solange andere vorn liegen', pm.mmax === 4);
+  const vorn = mehrRechnung([80, 40, 40], 0, [1, 2], false);
+  check('Plus/Minus: wer allein führt, hat keine Stufe', vorn.mmax === 1);
+}
+
+// ---- ganze Partien mit zwei bis sechs Bots
+{
+  setzeZufall(fester(5));
+  let ok = true, grund = '', zuege = 0, partien = 0;
+  for (let n = 2; n <= 6 && ok; n++) {
+    for (let p = 0; p < (n === 2 ? 6 : 4) && ok; p++) {
+      const s = neuesSpiel(n, zufallsZahl(n), true);
+      const bot = neuerBot();
+      while (!s.ende && ok) {
+        if (++zuege > 20000) { ok = false; grund = 'hört nicht auf'; }
+        const bilder = [];
+        const nr = s.zugNr, platz = s.dran;
+        const r = bot.zug(s, bilder);
+        if (!r.ok) { ok = false; grund = r.grund; }
+        if (!s.ende && (s.zugNr !== nr + 1 || s.dran !== (platz + 1) % n)) { ok = false; grund = 'der Zug ging nicht genau einen weiter'; }
+        if (!['zug', 'ende'].includes(bilder.at(-1).art) || bilder[0].art !== 'karte') { ok = false; grund = 'Bilder'; }
+      }
+      partien++;
+    }
+  }
+  check(`Bots spielen ${partien} Partien regelgerecht zu Ende (${zuege} Züge)`, ok, grund);
+}
+
+// ---- der Bot mitten in einem angefangenen Zug: wählt etwas Erlaubtes
+{
+  setzeZufall(fester(9));
+  const bot = neuerBot();
+  let ok = true;
+  for (let i = 0; i < 300 && ok; i++) {
+    const s = neuesSpiel(4, 0, true);
+    s.stand = [0, 1, 2, 3].map(() => 50 * zufallsZahl(119));
+    zieheKarte(s, []);
+    if (s.ende || s.dran !== 0 || s.zug.phase !== 'wahl') continue;
+    const w = bot.wahl(s);
+    const wahl = pruefeWahl(s, w.positionen);
+    ok = !!wahl && erlaubteAktionen(s.zug.karte, s.zug.wuerfel - wahl.k, s.zug.klee).includes(w.aktion);
+  }
+  check('der Bot wählt nur Erlaubtes', ok);
+}
+
+// ---- zu zweit, Karte jedes Mal neu gemischt (so läuft das Training): spielt regelgerecht zu Ende.
+// Ob der Erste so oft gewinnt, wie die Tabelle sagt (47,94 %), prüft werkzeug/partien.mjs mit Tausenden
+// Partien – das dauert Minuten und läuft deshalb nicht bei jedem Test mit (README „Der Solver“).
+{
+  setzeZufall(fester(21));
+  let erster = 0, runden = 0;
+  const N = 40;
+  for (let p = 0; p < N; p++) {
+    const s = neuesSpiel(2, 0, false);
+    const bot = neuerBot();
+    while (!s.ende) bot.zug(s, []);
+    erster += s.ende.sieger.includes(0) ? 1 / s.ende.sieger.length : 0;
+    runden += s.runde;
+  }
+  check(`${N} Partien Bot gegen Bot: plausibel (Anteil des Ersten, Rundenzahl)`, erster / N > 0.2 && erster / N < 0.8 && runden / N > 8 && runden / N < 25, [erster / N, runden / N]);
+  const s = neuesSpiel(2, 1, false);
+  check('Rechenlage passt zum Platz', rechenLage(s).pos === 0);
+  setzeZufall();
+}
+
+fertig('Bot');

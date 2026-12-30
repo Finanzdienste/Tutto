@@ -1,0 +1,271 @@
+/*
+ * Mehrere Handys an einem Online-Tisch – ohne Browser: Jede Sitzung (js/sitzung.js) spricht mit dem echten SQL
+ * in PGlite. Ein kleiner „Spieler“ je Handy tut, was die Oberfläche täte: Bilder abspielen, frei melden,
+ * und wenn er dran ist, ziehen und entscheiden. Geprüft wird, dass alle dasselbe sehen, nichts doppelt und
+ * nichts verloren geht – auch wenn Antworten verschwinden, der Gastgeber ausfällt oder jemand wegläuft.
+ */
+import { isDeepStrictEqual } from 'node:util';
+import { check, gleich, fertig, fester } from './pruefen.mjs';
+import { neueDatenbank, direktServer } from './datenbank.mjs';
+import { OnlineSitzung, TrainingSitzung } from '../js/sitzung.js';
+import { Netzfehler, Serverfehler, neuerCode, codeAus, einladung } from '../js/netz.js';
+import { Regelfehler, saubererName } from '../js/tisch.js';
+import { neuerBot } from '../js/bot.js';
+import { setzeZufall } from '../js/spiel.js';
+
+const D = await neueDatenbank();
+const schlaf = (ms) => new Promise((r) => setTimeout(r, ms));
+const z = fester(42);
+setzeZufall(fester(43));
+
+/** Ein Handy am Tisch. stoer steuert sein Netz. spielt: tut es etwas, wenn es dran ist? */
+function handy(name, code, opt = {}) {
+  const stoer = { aus: false, verlust: opt.verlust || 0, zufall: z, verzug: () => Math.floor(z() * 4) };
+  const ich = { id: `p${name.toLowerCase().padEnd(15, '0')}`, name };
+  const s = new OnlineSitzung({ code, ich, server: direktServer(D, Netzfehler, Serverfehler, stoer), tempo: 0.01 });
+  const h = { name, s, stoer, ich, gesehen: [], spruenge: 0, spielt: opt.spielt !== false, fehler: [], taten: 0, hirn: neuerBot(), beschaeftigt: false };
+  s.an('sprung', () => { h.spruenge++; });
+  s.an('bilder', (bilder) => {
+    h.gesehen.push(...bilder);
+    s.frei(false);
+    setTimeout(() => s.frei(true), 1 + Math.floor(z() * 3));   // „abspielen“
+  });
+  h.uhr = setInterval(async () => {
+    if (!h.spielt || h.beschaeftigt || !s.stand || !s.istFrei || s.auftraege.length) return;
+    const l = s.lage;
+    if (!l.amZug) return;
+    h.beschaeftigt = true;
+    try {
+      const sp = s.stand.spiel;
+      if (sp.zug.phase === 'karte') await s.tu({ art: 'karte' });
+      else { const w = h.hirn.wahl(sp); await s.tu({ art: 'wahl', positionen: w.positionen, aktion: w.aktion }); }
+      h.taten++;
+    } catch (e) { h.fehler.push(e.message); }
+    h.beschaeftigt = false;
+  }, 2);
+  h.aus = () => { clearInterval(h.uhr); s.ende(); };
+  return h;
+}
+async function bis(bedingung, ms = 60000, was = '') {
+  const t0 = Date.now();
+  while (!bedingung()) {
+    if (Date.now() - t0 > ms) throw new Error(`dauert zu lange: ${was}`);
+    await schlaf(5);
+  }
+}
+const nummernOk = (h) => h.gesehen.every((b, i) => i === 0 || b.nr === h.gesehen[i - 1].nr + 1);
+
+// ---------- Codes und Namen ----------
+{
+  const c = neuerCode();
+  check('neuer Code hat die Form abcd-efgh-jkmn', /^[a-z2-9]{4}-[a-z2-9]{4}-[a-z2-9]{4}$/.test(c) && !/[lo01i]/.test(c), c);
+  gleich('Code aus der Einladung', codeAus(einladung(c, 'https://finanzdienste.github.io/Tutto/?x=1#alt')), c);
+  gleich('Einladung', einladung('abcd-efgh-jkmn', 'https://finanzdienste.github.io/Tutto/'), 'https://finanzdienste.github.io/Tutto/#tisch=abcd-efgh-jkmn');
+  gleich('Code ohne Striche und groß', codeAus(' ABCDEFGHJKMN '), 'abcd-efgh-jkmn');
+  gleich('kein Code', [codeAus('hallo'), codeAus(''), codeAus('abcd-efgh')], ['', '', '']);
+  gleich('Namen werden geputzt', [saubererName('  Kim \n  die   Große und noch mehr '), saubererName('\u202eOma'), saubererName('')], ['Kim die Große', 'Oma', '']);
+}
+
+// ---------- A: drei Menschen und zwei Bots spielen eine ganze Partie ----------
+{
+  const code = neuerCode();
+  const tobi = handy('Tobi', code), kim = handy('Kim', code), jo = handy('Jo', code);
+  await tobi.s.oeffneNeu();
+  check('A: Kim und Jo finden den Tisch', (await kim.s.oeffne()) && (await jo.s.oeffne()));
+  await Promise.all([kim.s.tu({ art: 'beitreten', name: 'Kim' }), jo.s.tu({ art: 'beitreten', name: 'Kim' })]);   // gleichzeitig, gleicher Name
+  await tobi.s.tu({ art: 'bot' });
+  await tobi.s.tu({ art: 'bot' });
+  await bis(() => [tobi, kim, jo].every((h) => h.s.stand.plaetze.length === 5), 5000, 'A Lobby');
+  gleich('A: Sitzordnung bei allen gleich', kim.s.stand.plaetze, tobi.s.stand.plaetze);
+  const namen = tobi.s.stand.plaetze.map((p) => p.name);
+  check('A: doppelter Name bekommt eine Nummer', namen.includes('Kim') && namen.includes('Kim 2') && namen.includes('Blechi') && namen.includes('Schraube'), namen);
+  let nein = '';
+  await kim.s.tu({ art: 'start' }).catch((e) => { nein = e instanceof Regelfehler ? e.message : 'falsche Fehlerart'; });
+  check('A: nur der Gastgeber startet', /Gastgeber/.test(nein), nein);
+  await tobi.s.tu({ art: 'start' });
+  await bis(() => [tobi, kim, jo].every((h) => h.s.stand.phase === 'ende'), 120000, 'A Partie');
+  await schlaf(60);
+  const ende = tobi.s.stand.spiel.ende;
+  check('A: die Partie ist zu Ende', !!ende && ende.sieger.length >= 1);
+  gleich('A: alle haben denselben Stand', [kim.s.stand, jo.s.stand], [tobi.s.stand, tobi.s.stand]);
+  check('A: jeder hat alle Bilder der Reihe nach gesehen', [tobi, kim, jo].every((h) => nummernOk(h) && h.gesehen[0].nr === 1), [tobi, kim, jo].map((h) => h.gesehen.length));
+  check('A: alle haben dieselben Bilder gesehen', isDeepStrictEqual(kim.gesehen, tobi.gesehen) && isDeepStrictEqual(jo.gesehen, tobi.gesehen), [tobi, kim, jo].map((h) => h.gesehen.length));
+  check('A: letztes Bild ist das Ende, mit dem Endstand', tobi.gesehen.at(-1).art === 'ende' && isDeepStrictEqual(tobi.gesehen.at(-1).stand, tobi.s.stand.spiel.stand));
+  check('A: niemand hatte einen Fehler', [tobi, kim, jo].every((h) => h.fehler.length === 0), [tobi, kim, jo].map((h) => h.fehler));
+  check('A: die Menschen haben selbst gespielt', tobi.taten > 3 && kim.taten > 3 && jo.taten > 3);
+  const zuege = tobi.gesehen.filter((b) => b.art === 'zug');
+  check('A: Reihum, jeder Zug beginnt mit genau einer Karte', zuege.every((b, i) => i === 0 || b.platz === (zuege[i - 1].platz + 1) % 5)
+    && tobi.gesehen.every((b, i) => b.art !== 'zug' || !tobi.gesehen[i + 1] || tobi.gesehen[i + 1].art === 'karte'));
+  check('A: Siege gezählt', tobi.s.stand.plaetze.filter((p) => p.siege === 1).length === ende.sieger.length);
+  const zeile = (await D.sql('select version, bild from tutto_tisch order by geaendert desc limit 1')).rows[0];
+  check('A: Server und Handys sind auf derselben Version', zeile.version === tobi.s.version && zeile.version === kim.s.version && zeile.bild === tobi.gesehen.at(-1).nr);
+
+  // Nochmal: Der nächste Platz fängt an, die Punkte stehen wieder auf 0.
+  const starter = tobi.s.stand.spiel.starter;
+  await tobi.s.tu({ art: 'nochmal' });
+  await bis(() => kim.s.stand.phase === 'spiel' && kim.s.stand.partie === 2, 5000, 'A nochmal');
+  check('A: nochmal – der Nächste fängt an', kim.s.stand.spiel.starter === (starter + 1) % 5 && kim.s.stand.spiel.stand.every((p) => p === 0));
+  // Ein Vierter kommt mitten in der Partie: Er sieht den Stand, spielt nichts nach, und kann einen Bot ablösen.
+  const lea = handy('Lea', code);
+  await lea.s.oeffne();
+  check('A: wer später kommt, springt auf den Stand', lea.spruenge === 1 && lea.gesehen.length === 0 && lea.s.stand.phase === 'spiel' && lea.s.lage.platz === -1);
+  nein = '';
+  await lea.s.tu({ art: 'beitreten', name: 'Lea' }).catch((e) => { nein = e.message; });
+  check('A: beitreten geht in der laufenden Partie nicht', /läuft schon/.test(nein), nein);
+  const botPlatz = lea.s.stand.plaetze.findIndex((p) => p.art === 'bot');
+  await lea.s.tu({ art: 'uebernehmen', platz: botPlatz, name: 'Lea' });
+  await bis(() => tobi.s.stand.plaetze[botPlatz].id === lea.ich.id, 5000, 'A übernehmen');
+  check('A: Lea sitzt auf dem Platz des Bots', tobi.s.stand.plaetze[botPlatz].name === 'Lea' && tobi.s.stand.plaetze[botPlatz].art === 'mensch');
+  await bis(() => lea.taten > 0, 60000, 'A Lea spielt');
+  check('A: … und spielt mit', lea.fehler.length === 0);
+  // Zurück in die Lobby
+  await tobi.s.tu({ art: 'lobby' });
+  await bis(() => lea.s.stand.phase === 'lobby', 5000, 'A Lobby');
+  check('A: zurück in der Lobby', lea.s.stand.spiel === null && lea.s.stand.plaetze.length === 5);
+  for (const h of [tobi, kim, jo, lea]) h.aus();
+}
+
+// ---------- B: schlechtes Netz – Antworten gehen verloren, nachdem der Server schon gearbeitet hat ----------
+{
+  const code = neuerCode();
+  const tobi = handy('Tobi', code, { verlust: 0.2 }), kim = handy('Kim', code, { verlust: 0.2 });
+  for (let i = 0; i < 20; i++) { try { await tobi.s.oeffneNeu(); break; } catch (e) { if (!(e instanceof Netzfehler)) { if (/Code vergeben/.test(e.message)) { await tobi.s.oeffne(); break; } throw e; } } }
+  for (let i = 0; i < 20; i++) { try { await kim.s.oeffne(); break; } catch (e) { if (!(e instanceof Netzfehler)) throw e; } }
+  await kim.s.tu({ art: 'beitreten', name: 'Kim' });
+  await tobi.s.tu({ art: 'bot' });
+  await bis(() => tobi.s.stand.plaetze.length === 3, 10000, 'B Lobby');
+  await tobi.s.tu({ art: 'start' });
+  await bis(() => tobi.s.stand.phase === 'ende' && kim.s.stand.phase === 'ende', 180000, 'B Partie');
+  await schlaf(200);
+  gleich('B: beide haben denselben Stand', kim.s.stand, tobi.s.stand);
+  check('B: beide haben alle Bilder der Reihe nach gesehen', nummernOk(tobi) && nummernOk(kim) && tobi.spruenge + kim.spruenge <= 2, [tobi.spruenge, kim.spruenge]);
+  check('B: dieselben Bilder', isDeepStrictEqual(kim.gesehen, tobi.gesehen), [tobi.gesehen.length, kim.gesehen.length]);
+  check('B: kein Regelfehler trotz verlorener Antworten', tobi.fehler.length === 0 && kim.fehler.length === 0, [tobi.fehler, kim.fehler]);
+  // Nichts doppelt: Jeder Zug hat genau eine Karte zu Beginn, und zwischen zwei Entscheidungen liegt genau ein Wurf.
+  const b = tobi.gesehen;
+  let doppelt = false;
+  for (let i = 1; i < b.length; i++) {
+    if (b[i].art === 'karte' && !['zug', 'tutto'].includes(b[i - 1].art)) doppelt = true;
+    if (b[i].art === 'wurf' && !['karte', 'wahl', 'tutto'].includes(b[i - 1].art)) doppelt = true;
+  }
+  check('B: nichts wurde doppelt gewürfelt oder gezogen', !doppelt);
+  const zeile = (await D.sql('select version from tutto_tisch order by geaendert desc limit 1')).rows[0];
+  check('B: Version des Servers ist die der Handys', zeile.version === tobi.s.version && zeile.version === kim.s.version, [zeile.version, tobi.s.version, kim.s.version]);
+  tobi.aus(); kim.aus();
+}
+
+// ---------- C: Der Gastgeber fällt aus – der Nächste würfelt für die Bots ----------
+{
+  const code = neuerCode();
+  const tobi = handy('Tobi', code), kim = handy('Kim', code);
+  await tobi.s.oeffneNeu();
+  await kim.s.oeffne();
+  await kim.s.tu({ art: 'beitreten', name: 'Kim' });
+  await tobi.s.tu({ art: 'bot' });
+  await tobi.s.tu({ art: 'start' });
+  await bis(() => kim.s.stand.phase === 'spiel', 5000, 'C Start');
+  tobi.stoer.aus = true;                                 // Tobis Handy hat kein Netz mehr
+  let offline = false;
+  tobi.s.an('status', (st) => { if (st === 'offline') offline = true; });
+  await D.sql("update tutto_da set zuletzt = now() - interval '60 seconds' where wer = $1", [tobi.ich.id]);
+  // Kim spielt; ist Tobi dran, lässt Kim einen Bot für ihn würfeln – der Bot-Platz läuft über Kims Handy.
+  const vertreter = setInterval(() => {
+    const st = kim.s.stand;
+    if (st.phase !== 'spiel' || st.spiel.ende) return;
+    const p = st.plaetze[st.spiel.dran];
+    if (p.id === tobi.ich.id && !p.auto && !kim.s.istDa(p.id) && !kim.s.auftraege.length) kim.s.tu({ art: 'vertreten', platz: st.spiel.dran }).catch(() => {});
+  }, 5);
+  await bis(() => kim.s.stand.phase === 'ende', 120000, 'C Partie');
+  clearInterval(vertreter);
+  check('C: die Partie läuft ohne den Gastgeber zu Ende', kim.s.stand.spiel.ende.sieger.length >= 1 && nummernOk(kim));
+  check('C: Tobis Handy merkt, dass es offline ist', offline && tobi.s.status === 'offline');
+  check('C: für Tobi hat ein Bot gewürfelt', kim.s.stand.plaetze.find((p) => p.id === tobi.ich.id).auto === true);
+  tobi.stoer.aus = false;                                // Netz wieder da
+  await bis(() => tobi.s.status === 'ok' && tobi.s.stand.phase === 'ende', 15000, 'C zurück');
+  gleich('C: nach der Rückkehr derselbe Stand', tobi.s.stand, kim.s.stand);
+  await tobi.s.tu({ art: 'zurueck' });
+  await bis(() => !kim.s.stand.plaetze.find((p) => p.id === tobi.ich.id).auto, 5000, 'C wieder selbst');
+  check('C: Tobi spielt wieder selbst', true);
+  tobi.aus(); kim.aus();
+}
+
+// ---------- D: jemand verlässt die Partie – ein Bot spielt weiter, der Gastgeber wechselt ----------
+{
+  const code = neuerCode();
+  const tobi = handy('Tobi', code), kim = handy('Kim', code), jo = handy('Jo', code);
+  await tobi.s.oeffneNeu();
+  await kim.s.oeffne(); await jo.s.oeffne();
+  await kim.s.tu({ art: 'beitreten', name: 'Kim' });
+  await jo.s.tu({ art: 'beitreten', name: 'Jo' });
+  await jo.s.tu({ art: 'verlassen' });
+  await bis(() => tobi.s.stand.plaetze.length === 2, 5000, 'D Lobby verlassen');
+  check('D: wer in der Lobby geht, ist weg', !tobi.s.stand.plaetze.some((p) => p.name === 'Jo'));
+  await jo.s.tu({ art: 'beitreten', name: 'Jo' });
+  await tobi.s.tu({ art: 'start' });
+  await bis(() => kim.s.stand.phase === 'spiel', 5000, 'D Start');
+  await tobi.s.tu({ art: 'verlassen' });                 // der Gastgeber geht mitten in der Partie
+  tobi.spielt = false;
+  await bis(() => kim.s.stand.plaetze[0].weg === true, 5000, 'D Gastgeber weg');
+  check('D: Kim ist jetzt Gastgeberin, für Tobi würfelt ein Bot', kim.s.stand.plaetze[1].chef === true && !kim.s.stand.plaetze[0].chef && kim.s.stand.plaetze[0].auto === true);
+  await bis(() => kim.s.stand.phase === 'ende' && jo.s.stand.phase === 'ende', 120000, 'D Partie');
+  check('D: die Partie läuft zu Ende', nummernOk(kim) && nummernOk(jo) && kim.fehler.length === 0 && jo.fehler.length === 0, [kim.fehler, jo.fehler]);
+  await kim.s.tu({ art: 'lobby' });
+  await bis(() => jo.s.stand.phase === 'lobby', 5000, 'D Lobby');
+  check('D: in der Lobby ist Tobis Platz geräumt', jo.s.stand.plaetze.length === 2 && jo.s.stand.plaetze.every((p) => !p.auto));
+  tobi.aus(); kim.aus(); jo.aus();
+}
+
+// ---------- E: Tisch weg, zu neue Fassung ----------
+{
+  const code = neuerCode();
+  const tobi = handy('Tobi', code), kim = handy('Kim', code);
+  check('E: einen Tisch, den es nicht gibt, findet man nicht', (await kim.s.oeffne()) === false);
+  await tobi.s.oeffneNeu();
+  await D.sql("update tutto_tisch set stand = jsonb_set(stand, '{f}', '99'), version = version + 1");
+  const lea = handy('Lea', code);
+  await lea.s.oeffne();
+  check('E: Tisch aus einer neueren Fassung: nichts anfassen', lea.s.status === 'veraltet' && lea.s.stand === null);
+  await bis(() => tobi.s.status === 'veraltet', 5000, 'E veraltet');
+  let nein = '';
+  await tobi.s.tu({ art: 'bot' }).catch((e) => { nein = e.message; });
+  check('E: … und nichts mehr schreiben', /nicht mehr erreichbar/.test(nein));
+  await D.sql('delete from tutto_tisch');
+  const max = handy('Max', code);
+  check('E: gelöschter Tisch', (await max.s.oeffne()) === false);
+  for (const h of [tobi, kim, lea, max]) h.aus();
+}
+
+// ---------- F: Training – ganz ohne Server ----------
+{
+  let gespeichert = null;
+  const speicher = { lies: () => gespeichert && JSON.parse(gespeichert), schreib: (d) => { gespeichert = JSON.stringify(d); } };
+  const s = new TrainingSitzung({ ich: { id: 'pich000000000000', name: 'Tobi' }, speicher });
+  const gesehen = [];
+  s.an('bilder', (b) => { gesehen.push(...b); s.frei(false); setTimeout(() => s.frei(true), 1); });
+  s.start();
+  const hirn = neuerBot();
+  const t0 = Date.now();
+  while (s.stand.phase !== 'ende' && Date.now() - t0 < 60000) {
+    if (s.istFrei && s.lage.amZug) {
+      const sp = s.stand.spiel;
+      if (sp.zug.phase === 'karte') await s.tu({ art: 'karte' });
+      else { const w = hirn.wahl(sp); await s.tu({ art: 'wahl', positionen: w.positionen, aktion: w.aktion }); }
+    }
+    await schlaf(1);
+  }
+  check('F: Training läuft zu Ende', s.stand.phase === 'ende' && gesehen.at(-1).art === 'ende');
+  check('F: der Stapel wird im Training jedes Mal neu gemischt', s.stand.spiel.stapel === null && s.stand.spiel.n === 2);
+  check('F: der Stand ist gespeichert', JSON.parse(gespeichert).stand.phase === 'ende');
+  const s2 = new TrainingSitzung({ ich: { id: 'pich000000000000', name: 'Tobi' }, speicher });
+  let sprung = 0;
+  s2.an('sprung', () => { sprung++; });
+  s2.start();
+  gleich('F: nach dem Neuladen derselbe Stand', s2.stand, s.stand);
+  s2.neuesSpiel();
+  check('F: neues Spiel – der andere fängt an', s2.stand.spiel.starter === 1 - s.stand.spiel.starter && s2.stand.phase === 'spiel' && sprung === 2);
+  s.ende(); s2.ende();
+}
+
+setzeZufall();
+await D.zu();
+fertig('Sitzung');
