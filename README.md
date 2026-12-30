@@ -342,6 +342,22 @@ Stand 30.12.2026 (Fassung t1):
   kein Fehler, gefragt wurden nur github.io und der Server der Tische.
 - Noch nicht geprüft: ein echtes Handy (Installieren, Teilen-Menü, Vibrieren) und Safari auf dem iPhone.
 
+Stand 30.12.2026 (Fassung t2, „Als App aufs Handy“):
+
+- An der Live-Adresse mit zwei Handys im Browser (360 × 740, als Chrome auf Android): Fassung t2, Vorrat
+  `tutto-t2` mit 24 Dateien; Band „Tutto als App“ und die Android-Schritte; Name nach dem Neuladen als
+  „Du spielst als Tobi“; erste Einladung fragt einmal nach dem Namen, die zweite führt ohne Frage an den Tisch
+  (auch nicht für einen Augenblick); Neuladen in der Lobby behält den Platz; `…/#training` startet das
+  Training; „Später“ lässt nur den Textknopf. 20 Punkte geprüft, 21 Aufrufe an den Server, keiner gescheitert,
+  kein Fehler in der Seite, gefragt wurden nur github.io und der Server der Tische. Zwei Probetische bleiben
+  auf dem Server liegen (er räumt sie nach 30 Tagen ohne Änderung weg).
+- Chromium selbst gefragt (eigenes Profil, kein privates Fenster; `Page.getAppManifest` und
+  `Page.getInstallabilityErrors`): Manifest ohne Fehler, keine Einwände gegen das Installieren, die vier Bilder
+  und der Kurzbefehl werden gelesen. Der Browser meldet sich mit `beforeinstallprompt`, und der Knopf
+  **Installieren** stellt daraufhin die Frage des Browsers (einmal, ohne Fehler) statt das Blatt zu zeigen.
+- Weiter nicht geprüft, weil es ein echtes Handy braucht: wie der Dialog von Chrome auf Android aussieht, das
+  installierte Paket (Symbol, Kurzbefehl, Einladung öffnet die App), Samsung Internet und das iPhone.
+
 ## Gestaltung
 
 „Spieltisch“ (Kommentar oben in `css/tutto.css`): oben der Stand aller am Tisch, in der Mitte Karte und Würfel
