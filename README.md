@@ -251,8 +251,13 @@ Stand 30.12.2026 (Fassung t1):
   SECURITY DEFINER Function“ für die drei Funktionen (das ist der einzige Weg der App zum Server).
 - Proberunde über das echte Supabase, die App vom lokalen Testserver: zwei Handys und ein Bot, 17 Runden,
   Ergebnis bei beiden gleich, „Nochmal“ und „Tisch verlassen“ – 303 Aufrufe, alle beantwortet, kein Fehler.
-- GitHub Pages schaltet Tobi ein (Settings → Pages → Branch `main`): An diese Einstellung darf eine
-  Cloud-Sitzung nicht heran. `.nojekyll` liegt im Repo, Pages liefert die Dateien also unverändert aus.
+- GitHub Pages hat Tobi am 30.12.2026 eingeschaltet (Settings → Pages → Branch `main`; an diese Einstellung darf
+  eine Cloud-Sitzung nicht heran). `.nojekyll` liegt im Repo, Pages liefert die Dateien also unverändert aus.
+- Danach an der Live-Adresse geprüft (zwei Handys im Browser, 360 × 740): Service Worker mit 24 Dateien im
+  Vorrat, Einladung über den Link (der Code verschwindet aus der Adresse), zwei Handys und ein Bot über fünf
+  Runden mit gleichem Stand, Neuladen mitten in der Partie, Training mit Coach – 92 Aufrufe an den Server,
+  kein Fehler, gefragt wurden nur github.io und der Server der Tische.
+- Noch nicht geprüft: ein echtes Handy (Installieren, Teilen-Menü, Vibrieren) und Safari auf dem iPhone.
 
 ## Gestaltung
 
