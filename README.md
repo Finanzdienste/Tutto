@@ -532,6 +532,9 @@ nicht, startet die App nach zwei Sekunden trotzdem. Neu geladen wird einmal je F
 installierte App bleibt tagelang dieselbe Sitzung. Und der Worker liest jede Datei gleich ganz, sonst richtet er sich
 bei einem Server ohne Haltbarkeit über HTTP/1.1 nie ein (GitHub Pages ist nicht so einer).
 
+**t8**, eine Stunde später: Ein weggeräumter Vorrat füllt sich auch dann wieder, wenn ihn eine Anfrage, die gerade
+unterwegs war, leer wieder angelegt hat. Bis t7 sah der Worker nur nach, ob es ihn gibt.
+
 Geprüft in `tests/test-offline.mjs` (Server wirklich abgeschaltet) und `tests/test-update.mjs` (Updates mit echtem
 Service Worker: von einer Fassung bis t5, auf die nächste, halb ausgeliefert, weggeräumter Vorrat, ohne Netz, eine
 Fassung, die nicht anläuft, zwei Fassungen in der offenen App).

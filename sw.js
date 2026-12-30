@@ -22,7 +22,7 @@
  * Updates selbst spielt tests/test-update.mjs durch).
  */
 
-const VERSION = 't7';
+const VERSION = 't8';
 const CACHE = `tutto-${VERSION}`;
 
 const SHELL = [
@@ -110,17 +110,18 @@ self.addEventListener('fetch', (event) => {
 
   if (request.mode === 'navigate') {
     const ordner = new URL('./', self.location).pathname;
+    const istApp = url.pathname === ordner || url.pathname === `${ordner}index.html`;
     const vomNetz = () => frisch(request)
       .then((res) => {
         if (gut(res)) {
-          // Selbst heilen, falls eine andere App den Vorrat geräumt hat.
-          event.waitUntil(caches.has(CACHE).then((da) => (da ? null : fuellen())).catch(() => null));
+          // Fehlt die App im Vorrat, ist er weg (eine andere App hat ihn geräumt, oder der Browser brauchte Platz)
+          // oder leer wieder da (eine Anfrage war gerade unterwegs): neu füllen.
+          if (istApp) event.waitUntil(fuellen().catch(() => null));
           return res;
         }
         return dieSeite().then((hit) => hit || res);
       })
       .catch(() => dieSeite().then((hit) => hit || Response.error()));
-    const istApp = url.pathname === ordner || url.pathname === `${ordner}index.html`;
     event.respondWith(istApp ? dieSeite().then((hit) => hit || vomNetz()) : vomNetz());
     return;
   }

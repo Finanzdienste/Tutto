@@ -38,7 +38,8 @@ function liefere(fassung, { wieBisT5 = false, nur = null } = {}) {
   // Bis t5: der Code als gewöhnliches Modul, keine Prüfung in der Seite, und der Worker holt die Seite vom Netz.
   aendere('index.html', (s) => s.replace(/<script>\n\/\* Nie zwei Fassungen[\s\S]*?<\/script>\n/, '').replace(/<script>\n\(function \(\) \{\n {2}function starte[\s\S]*?<\/script>/, '<script type="module" src="js/app.js"></script>'));
   aendere('js/app.js', (s) => s.replace("speicher.schreib('tutto.fassung', FASSUNG);\n", '').replace('if (window.TUTTO) window.TUTTO.laeuft = true;\n', ''));
-  aendere('sw.js', (s) => s.replace(/ {2}if \(!texte\.every[^\n]*\n/, '').replace('event.respondWith(istApp ? dieSeite().then((hit) => hit || vomNetz()) : vomNetz());', 'event.respondWith(vomNetz());'));
+  aendere('sw.js', (s) => s.replace(/ {2}if \(!texte\.every[^\n]*\n/, '').replace('event.respondWith(istApp ? dieSeite().then((hit) => hit || vomNetz()) : vomNetz());', 'event.respondWith(vomNetz());')
+    .replace('if (istApp) event.waitUntil(fuellen().catch(() => null));', ''));
 }
 
 let server = await starte(PORT, 600, ort);               // mit Haltbarkeit, wie GitHub Pages
@@ -141,11 +142,17 @@ async function oeffne(h, bis) {
   gleich('B: eine andere Adresse im Ordner liefert, was dort liegt', antwort.headers()['content-type'], 'image/png');
   await bild.close();
 
-  // Räumt eine andere App im selben Ursprung den Vorrat weg, füllt ihn der nächste Aufruf wieder.
-  await d.seite.evaluate(() => caches.keys().then((k) => Promise.all(k.map((x) => caches.delete(x)))));
-  await d.seite.reload();
-  await laeuftVollstaendig(d.seite, nochSpaeter);
-  check('B: weggeräumter Vorrat füllt sich von selbst wieder', true);
+  // Räumt eine andere App im selben Ursprung den Vorrat weg, füllt ihn der nächste Aufruf wieder – auch wenn ihn eine
+  // Anfrage, die gerade unterwegs war, leer wieder angelegt hat.
+  for (const leer of [false, true]) {
+    await d.seite.evaluate(async (wieder) => {
+      const namen = await caches.keys();
+      for (const k of namen) await caches.delete(k);
+      if (wieder) await caches.open(namen.find((k) => k.startsWith('tutto-')));
+    }, leer);
+    await d.seite.reload();
+    check(leer ? 'B: … auch einer, der leer wieder da ist' : 'B: weggeräumter Vorrat füllt sich von selbst wieder', await laeuftVollstaendig(d.seite, nochSpaeter));
+  }
 
   // Und ohne Netz geht die neue Fassung auf.
   await new Promise((r) => { server.closeAllConnections(); server.close(r); });
