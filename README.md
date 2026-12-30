@@ -241,6 +241,19 @@ Die Browsertests laufen am Handyformat 360 × 740 und prüfen, dass nichts über
 4. Hat sich `supabase/tutto.sql` geändert: über den Supabase-Connector als Migration einspielen (nach grünem
    `test-sql` und `test-sitzung`), danach die Sicherheitshinweise des Projekts ansehen.
 
+Stand 30.12.2026 (Fassung t1):
+
+- SQL als Migration `tutto_online_tische` eingespielt. Die Prüfsummen der sieben Funktionen auf dem Server sind
+  gleich denen der Datei (`md5(prosrc)` gegen einen PGlite-Lauf der Datei verglichen); ausführen darf nur `anon`
+  die drei Funktionen, an die Tabellen kommt keine Rolle.
+- Die Sicherheitshinweise von Supabase nennen Tutto an zwei Stellen, beide gewollt und wie bei den anderen Apps:
+  „RLS Enabled No Policy“ für die zwei Tabellen (niemand soll direkt an die Zeilen) und „Public Can Execute
+  SECURITY DEFINER Function“ für die drei Funktionen (das ist der einzige Weg der App zum Server).
+- Proberunde über das echte Supabase, die App vom lokalen Testserver: zwei Handys und ein Bot, 17 Runden,
+  Ergebnis bei beiden gleich, „Nochmal“ und „Tisch verlassen“ – 303 Aufrufe, alle beantwortet, kein Fehler.
+- GitHub Pages schaltet Tobi ein (Settings → Pages → Branch `main`): An diese Einstellung darf eine
+  Cloud-Sitzung nicht heran. `.nojekyll` liegt im Repo, Pages liefert die Dateien also unverändert aus.
+
 ## Gestaltung
 
 „Spieltisch“ (Kommentar oben in `css/tutto.css`): oben der Stand aller am Tisch, in der Mitte Karte und Würfel
