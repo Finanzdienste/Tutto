@@ -2,7 +2,8 @@
  * Ohne Netz: Nach dem ersten Besuch liegt die App im Vorrat des Service Workers. Dann wird der Server
  * abgeschaltet (Playwrights setOffline() schnitte die Anfragen des Service Workers nicht ab) – die App muss
  * trotzdem aufgehen, das Training muss laufen, und ein Online-Tisch muss in einem Satz sagen, dass er Netz
- * braucht. Dazu: Die App fragt außer dem Server der Online-Tische niemanden.
+ * braucht. Der gemerkte Name steht ohne Netz da, der Kurzbefehl ins Training geht, und die Anleitung zum
+ * Installieren auch. Dazu: Die App fragt außer dem Server der Online-Tische niemanden.
  */
 import { readFileSync } from 'node:fs';
 import { check, gleich, fertig } from './pruefen.mjs';
@@ -32,11 +33,17 @@ const imVorrat = await s.evaluate(async (v) => {
 check(`der Vorrat tutto-${version} ist gefüllt`, imVorrat >= 24, imVorrat);
 await s.waitForFunction(() => navigator.serviceWorker.controller !== null, null, { timeout: 10000 }).catch(() => {});
 check('der Worker hat die Seite übernommen', await s.evaluate(() => !!navigator.serviceWorker.controller));
+await s.fill('#name', 'Tobi');
 
 // ---- Server aus
 await new Promise((r) => { server.closeAllConnections(); server.close(r); });
 await s.reload();
 check('ohne Server geht die App auf', await s.locator('#s-start').isVisible() && (await text(s, '.marke h1')) === 'Tutto');
+check('ohne Netz: Der gemerkte Name steht da', await s.locator('#name-zeile').isVisible() && (await text(s, '#name-anzeige')) === 'Tobi');
+check('ohne Netz: Das Symbol im Band „Tutto als App“ kommt aus dem Vorrat', await s.locator('#app-band').isVisible() && await s.evaluate(() => { const b = document.querySelector('#app-band img'); return b.complete && b.naturalWidth > 0; }));
+await s.click('#installieren');
+check('ohne Netz: Die Anleitung zum Installieren geht auf', await s.locator('#blatt-installieren').isVisible() && await s.locator('#inst-android').isVisible());
+await s.click('#blatt-installieren [data-zu]');
 check('die Schrift kommt aus dem Vorrat', await s.evaluate(async () => { await document.fonts.ready; return document.fonts.check('800 20px "Bricolage Grotesque"') && document.fonts.check('16px "Atkinson Hyperlegible"'); }));
 await s.click('#training-knopf');
 await s.waitForFunction(() => !document.getElementById('s-spiel').hidden);
@@ -52,7 +59,11 @@ await s.waitForFunction(() => !document.getElementById('s-spiel').hidden);
 check('neu laden ohne Netz: zurück im Training', await s.locator('#coach').isVisible());
 await s.click('#menue-knopf');
 await s.click('#menue-start');
-await s.fill('#name', 'Tobi');
+await s.goto(`${URL_APP}#training`);
+await s.waitForFunction(() => !document.getElementById('s-spiel').hidden);
+check('ohne Netz: Der Kurzbefehl …/#training führt ins Training', await s.locator('#coach').isVisible() && !s.url().includes('#'));
+await s.click('#menue-knopf');
+await s.click('#menue-start');
 await s.click('#tisch-neu');
 await s.waitForSelector('#start-meldung:not([hidden])');
 check('ein Online-Tisch sagt ohne Netz, dass er Internet braucht', /Keine Verbindung/.test(await text(s, '#start-meldung')) && /Training auch ohne/.test(await text(s, '#start-meldung')) && await s.locator('#s-start').isVisible());

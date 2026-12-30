@@ -27,7 +27,9 @@
 }}
 
 *{box-sizing:border-box} [hidden]{display:none!important}
-html{height:100%}
+/* Wie eine App: kein Zoom beim schnellen Doppeltipp, kein Markieren von Knöpfen und Würfeln beim langen Druck. */
+html{height:100%;touch-action:manipulation}
+button,.tafel,.tisch,.wuerfelfeld,.knoepfe,.marke{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 body{margin:0;min-height:100%;background:var(--bg);color:var(--tinte);font:400 1rem/1.45 var(--text);-webkit-text-size-adjust:100%;overscroll-behavior-y:none}
 h1,h2,h3{font-family:var(--schau);text-wrap:balance;margin:0;line-height:1.1} p{margin:0} ul,ol{margin:0;padding:0;list-style:none}
 button,input{font:inherit;color:inherit} a{color:var(--akzent)}
@@ -55,11 +57,26 @@ button,input{font:inherit;color:inherit} a{color:var(--akzent)}
 .rund{width:2.75rem;height:2.75rem;flex:none;border-radius:10px;border:1.5px solid var(--linie);background:var(--flaeche);display:grid;place-items:center;cursor:pointer}
 .rund svg{width:1.125rem;height:1.125rem;fill:currentColor}
 .reihe{display:flex;gap:.5rem;align-items:center}
-.reihe.mitte{gap:1.25rem;flex-wrap:wrap}
+.reihe.mitte{gap:0 1.25rem;flex-wrap:wrap}
 .kachel{background:var(--flaeche);border:1px solid var(--linie);border-radius:16px;padding:1rem;display:flex;flex-direction:column;gap:.75rem}
 .kachel h2{font-size:1.375rem;font-weight:800}
 .kachel.betont{border-color:var(--akzent);box-shadow:inset 0 0 0 1px var(--akzent)}
 .feld{display:flex;flex-direction:column;gap:.25rem;font-size:.8125rem;font-weight:700;color:var(--leise)}
+.feld small{font-weight:400;font-size:.8125rem}
+.namezeile{display:flex;align-items:center;gap:.375rem;flex-wrap:wrap;min-height:2.75rem;padding:0 .75rem;border-radius:10px;background:var(--bg);color:var(--leise)}
+.namezeile b{color:var(--tinte);font-size:1.0625rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%}
+.namezeile .textknopf{margin-left:auto;padding:.5rem .125rem}
+.appband{display:flex;align-items:center;gap:.5rem;background:var(--flaeche);border:1px solid var(--linie);border-radius:16px;padding:.5rem .25rem .5rem .625rem}
+.appband img{width:2.25rem;height:2.25rem;flex:none}
+.appband p{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.2}
+.appband b{font:800 1rem/1.15 var(--schau)}
+.appband small{font-size:.8125rem;color:var(--leise)}
+.appband .knopf{width:auto;flex:none;min-height:2.5rem;padding:0 .625rem;font-size:.9375rem}
+.appband .rund{border:0;background:transparent;color:var(--leise);width:2rem}
+@media (max-width:21.5rem){.appband img{display:none}}
+.schritte{counter-reset:schritt;display:flex;flex-direction:column;gap:.5rem;line-height:1.35}
+.schritte li{counter-increment:schritt;display:grid;grid-template-columns:1.75rem minmax(0,1fr);gap:.5rem;align-items:baseline}
+.schritte li::before{content:counter(schritt);font:800 1rem/1.75rem var(--schau);text-align:center;border-radius:50%;background:var(--bg);color:var(--tinte);width:1.75rem;height:1.75rem}
 input[type="text"]{font:400 1.0625rem/1.2 var(--text);min-height:3rem;padding:0 .75rem;border-radius:10px;border:1.5px solid var(--linie);background:var(--bg);color:var(--tinte);min-width:0;width:100%}
 input[type="text"]::placeholder{color:var(--leise);opacity:.8}
 .zeile{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.5rem}

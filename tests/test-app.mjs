@@ -33,6 +33,26 @@ for (const icon of manifest.icons) check(`Manifest: ${icon.src} gibt es`, exists
 check('Manifest: ein randloses Symbol für Android', manifest.icons.some((i) => i.purpose === 'maskable' && i.sizes === '512x512'));
 const png = (datei) => { const b = readFileSync(new URL(datei, wurzel)); return [b.readUInt32BE(16), b.readUInt32BE(20)]; };
 gleich('Symbole haben die Größe, die das Manifest nennt', [png('icon-192.png'), png('icon-512.png'), png('icon-maskable-512.png'), png('icon-180.png')], [[192, 192], [512, 512], [512, 512], [180, 180]]);
+// Was Chrome braucht, um das Installieren von sich aus anzubieten (web.dev/articles/install-criteria).
+check('Manifest: installierbar – Name, Symbole mit 192 und 512, kein Verweis auf eine andere App', !!manifest.name && !!manifest.short_name
+  && ['192x192', '512x512'].every((g) => manifest.icons.some((i) => i.sizes === g && i.type === 'image/png')) && !manifest.prefer_related_applications);
+// Der Installieren-Dialog von Chrome auf Android zeigt Beschreibung und Bilder (web.dev/articles/web-apps/richer-install-ui):
+// Bilder 320 bis 3840 Pixel, die lange Seite höchstens 2,3-mal die kurze, alle fürs Handy im selben Format.
+check('Manifest: eine Beschreibung, die der Dialog nicht abschneidet', typeof manifest.description === 'string' && manifest.description.length > 40 && manifest.description.length <= 300, manifest.description?.length);
+const bilder = manifest.screenshots || [];
+check('Manifest: Bilder für den Installieren-Dialog, höchstens acht', bilder.length >= 1 && bilder.length <= 8, bilder.length);
+for (const b of bilder) {
+  const [w, h] = existsSync(new URL(b.src, wurzel)) ? png(b.src) : [0, 0];
+  check(`Manifest: ${b.src} gibt es, ist so groß wie angegeben und fürs Handy`, b.sizes === `${w}x${h}` && b.type === 'image/png' && b.form_factor === 'narrow' && !!b.label
+    && Math.min(w, h) >= 320 && Math.max(w, h) <= 3840 && Math.max(w, h) / Math.min(w, h) <= 2.3, [b.sizes, w, h]);
+}
+check('Manifest: alle Bilder im selben Format', new Set(bilder.map((b) => b.sizes)).size === 1);
+check('die Bilder für den Dialog liegen nicht im Vorrat (die holt nur der Browser beim Installieren)', !shell.some((d) => d.startsWith('bilder/')));
+// Kurzbefehl am App-Symbol: führt in den eigenen Ordner, und die App versteht ihn.
+const kurz = manifest.shortcuts || [];
+check('Manifest: Kurzbefehl „Training“ zeigt auf …/#training, die App kennt ihn', kurz.length === 1 && kurz[0].url === './#training' && existsSync(new URL(kurz[0].icons[0].src, wurzel)) && app.includes("location.hash === '#training'"));
+// Auf dem iPhone kommt das Symbol aus index.html, nicht aus dem Manifest.
+check('iPhone: Symbol und Vollbild stehen in index.html', /<link rel="apple-touch-icon" href="icon-180\.png">/.test(html) && /<meta name="apple-mobile-web-app-capable" content="yes">/.test(html) && /<link rel="manifest" href="manifest\.webmanifest">/.test(html));
 
 // ---- Jedes Element, das der Code holt, steht in index.html
 const ids = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));

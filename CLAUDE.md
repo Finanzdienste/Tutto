@@ -102,6 +102,11 @@ Aufbau stehen ausführlich in README.md: vor größeren Änderungen den passende
   zusammen hochzählen (t2, t3, …); neue Dateien in `SHELL`. `tests/test-app.mjs` prüft beides.
 - Verhalten ändert sich → Tests anpassen oder ergänzen. Die Browsertests lesen Texte und Kennungen
   (`#warte-text`, `#k-rechts`, `[data-pos]` …).
+- Tutto soll sich wie eine richtige App anfühlen, die man aufs Handy lädt (Tobi, 30.12.2026; README „Als App
+  aufs Handy“): Name und Stand bleiben auf dem Gerät, die Startseite bietet das Installieren an. Sieht die App
+  deutlich anders aus, die Bilder für den Installieren-Dialog neu machen: `node werkzeug/bilder.mjs`.
+  Was im Manifest steht (Name, Symbole, Kurzbefehle), kommt bei installierten Apps erst nach Tagen an – nichts
+  bauen, das ein neues Manifest voraussetzt.
 - Regeln und Rechnung gehören zusammen: `js/logik.js`, `js/daten.js` und `werkzeug/solver.c` rechnen mit
   denselben Regeln. Wer eine Regel ändert, muss den Solver neu laufen lassen und `js/daten.js` neu bauen
   (README „Der Solver“) – sonst urteilt der Coach falsch. `js/daten.js` nie von Hand ändern.

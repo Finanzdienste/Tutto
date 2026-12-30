@@ -29,7 +29,7 @@ export default [
       ecmaVersion: 2023,
       sourceType: 'module',
       // Tests und Werkzeuge laufen in Node; was in page.evaluate steht, läuft im Browser.
-      globals: { ...gemeinsam, process: 'readonly', Buffer: 'readonly', window: 'readonly', document: 'readonly', localStorage: 'readonly', location: 'readonly', navigator: 'readonly', caches: 'readonly' },
+      globals: { ...gemeinsam, process: 'readonly', Buffer: 'readonly', window: 'readonly', document: 'readonly', localStorage: 'readonly', location: 'readonly', navigator: 'readonly', caches: 'readonly', Event: 'readonly', MutationObserver: 'readonly' },
     },
   },
   {

@@ -19,17 +19,31 @@ export async function starteServer() {
   try { await fetch(APP_URL, { method: 'HEAD' }); return { close() {} }; } catch { return starte(PORT); }
 }
 
+export const UA = {
+  android: 'Mozilla/5.0 (Linux; Android 14; SM-S921B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+  iphone: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1',
+};
+
 /**
  * Ein Handy. datenbank: Dahin gehen die Aufrufe an den Server (ohne: kein Netz zum Server).
  * test: landet als window.__TUTTO_TEST in der Seite – {tempo: 0} ohne Pausen, {takt: 0.05} schnelleres Nachsehen,
  * {ohneWorker: true} ohne Service Worker.
+ * ua: als welcher Browser sich das Handy ausgibt (UA.android, UA.iphone; ohne: Chromium, wie es ist).
+ * alsApp: Die Seite läuft wie die installierte App (display-mode: standalone) statt im Browser.
+ * breite: Breite des Bildschirms in CSS-Pixeln.
  */
-export async function handy(browser, { datenbank = null, test = { tempo: 0, takt: 0.05, ohneWorker: true }, dunkel = false, netz = { an: true } } = {}) {
+export async function handy(browser, { datenbank = null, test = { tempo: 0, takt: 0.05, ohneWorker: true }, dunkel = false, netz = { an: true }, ua = '', alsApp = false, breite = 360 } = {}) {
   const ctx = await browser.newContext({
-    viewport: { width: 360, height: 740 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'de-DE',
-    colorScheme: dunkel ? 'dark' : 'light', serviceWorkers: test.ohneWorker ? 'block' : 'allow',
+    viewport: { width: breite, height: 740 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'de-DE',
+    colorScheme: dunkel ? 'dark' : 'light', serviceWorkers: test.ohneWorker ? 'block' : 'allow', ...(ua ? { userAgent: ua } : {}),
   });
   await ctx.addInitScript((t) => { window.__TUTTO_TEST = t; }, test);
+  if (alsApp) {
+    await ctx.addInitScript(() => {
+      const echt = window.matchMedia.bind(window);
+      window.matchMedia = (q) => (/display-mode:\s*standalone/.test(q) ? { matches: true, media: q, addEventListener() {}, removeEventListener() {} } : echt(q));
+    });
+  }
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': 'POST, OPTIONS' };
   await ctx.route(SUPABASE, async (route) => {
     const req = route.request();

@@ -62,6 +62,13 @@
     <p>Würfeln, Karten ziehen, rechtzeitig aufhören.</p>
   </header>
 
+  <section class="appband" id="app-band" aria-labelledby="app-band-h" hidden>
+    <img src="icon.svg" alt="" width="36" height="36">
+    <p><b id="app-band-h">Tutto als App</b><small>fürs Handy</small></p>
+    <button type="button" class="knopf haupt" id="installieren">Installieren</button>
+    <button type="button" class="rund" id="app-band-spaeter" aria-label="Später"><svg aria-hidden="true"><use href="#z-kreuz"/></svg></button>
+  </section>
+
   <section class="kachel betont" id="start-zurueck" hidden>
     <h2 id="start-zurueck-titel">Dein Tisch läuft noch</h2>
     <p class="klein" id="start-zurueck-text"></p>
@@ -74,8 +81,10 @@
   <section class="kachel" aria-labelledby="start-zusammen-h">
     <h2 id="start-zusammen-h">Zusammen spielen</h2>
     <p class="klein">Jeder am eigenen Handy, zwei bis sechs am Tisch. Freie Plätze übernehmen Bots.</p>
-    <label class="feld" for="name">Dein Name
+    <p class="namezeile" id="name-zeile" hidden>Du spielst als <b id="name-anzeige"></b> <button type="button" class="textknopf" id="name-aendern">Ändern</button></p>
+    <label class="feld" for="name" id="name-feld">Dein Name
       <input type="text" id="name" maxlength="14" autocomplete="given-name" autocapitalize="words" enterkeyhint="done" placeholder="So sehen dich die anderen">
+      <small>Einmal eintragen, das Gerät merkt ihn sich.</small>
     </label>
     <button type="button" class="knopf haupt" id="tisch-neu">Tisch aufmachen</button>
     <button type="button" class="knopf" id="tisch-code-knopf" aria-expanded="false" aria-controls="tisch-code-form">Ich habe eine Einladung</button>
@@ -94,7 +103,7 @@
 
   <div class="reihe mitte">
     <button type="button" class="textknopf" data-blatt="blatt-regeln">Regeln und Karten</button>
-    <button type="button" class="textknopf" id="installieren" hidden>Als App installieren</button>
+    <button type="button" class="textknopf" id="start-installieren" hidden>Als App installieren</button>
   </div>
   <footer class="fuss">Inoffizielle Umsetzung für die Familie. Tutto ist ein Spiel von Abacusspiele, mit dem Verlag hat diese App nichts zu tun. <span id="fassung"></span></footer>
 </main>
@@ -130,6 +139,7 @@
   <div class="reihe mitte">
     <button type="button" class="textknopf" data-blatt="blatt-regeln">Regeln und Karten</button>
     <button type="button" class="textknopf" id="lobby-verlassen">Tisch verlassen</button>
+    <button type="button" class="textknopf" id="lobby-installieren" hidden>Als App installieren</button>
   </div>
 </main>
 
@@ -249,6 +259,29 @@
     <div class="zahlen"><div><b id="ver-anzahl">0</b><span>Entscheidungen</span></div><div><b id="ver-optimal">–</b><span>davon optimal</span></div><div><b id="ver-verlust">0</b><span>Prozentpunkte verschenkt</span></div></div>
     <p class="klein" id="verlauf-leer">Noch keine Entscheidung in diesem Spiel.</p>
     <ul class="liste" id="verlauf-liste"></ul>
+  </div>
+
+  <div class="blatt" id="blatt-installieren" role="dialog" aria-modal="true" aria-labelledby="inst-h" hidden>
+    <div class="blatt-kopf"><h2 id="inst-h">Als App installieren</h2><button type="button" class="rund" data-zu aria-label="Schließen"><svg aria-hidden="true"><use href="#z-kreuz"/></svg></button></div>
+    <button type="button" class="knopf haupt" id="inst-jetzt" hidden>Jetzt installieren</button>
+    <div class="gruppe" id="inst-android"><span class="lab">Android</span>
+      <ol class="schritte">
+        <li><span>In Chrome oben rechts auf die <b>drei Punkte</b> tippen</span></li>
+        <li><span><b>Zum Startbildschirm hinzufügen</b> wählen (manchmal heißt es „App installieren“)</span></li>
+        <li><span>Mit <b>Installieren</b> bestätigen</span></li>
+      </ol>
+      <p class="klein">Danach liegt Tutto bei deinen Apps. Name, Tisch und Training nimmt es mit.</p>
+      <p class="klein">Samsung Internet: unten rechts auf die drei Striche, dann „Seite hinzufügen zu“ und „Startbildschirm“. Fehlt der Menüpunkt, läuft die Seite gerade in einer anderen App – dann erst im Browser öffnen.</p>
+    </div>
+    <div class="gruppe" id="inst-ios"><span class="lab">iPhone und iPad</span>
+      <ol class="schritte">
+        <li><span>Die Seite in <b>Safari</b> öffnen</span></li>
+        <li><span>Auf <b>Teilen</b> tippen – das Quadrat mit dem Pfeil nach oben. Fehlt es, erst auf die drei Punkte</span></li>
+        <li><span><b>Zum Home-Bildschirm</b> wählen, dann <b>Hinzufügen</b></span></li>
+      </ol>
+      <p class="klein">Die App fragt einmal neu nach deinem Namen und merkt ihn sich dann dauerhaft. Safari allein kann ihn nach einer Woche ohne Besuch vergessen.</p>
+      <p class="klein">Einladungen öffnen auf dem iPhone meist weiter Safari: dort mitspielen, oder den Link kopieren und in der App unter „Ich habe eine Einladung“ einfügen.</p>
+    </div>
   </div>
 
   <div class="blatt" id="blatt-ende" role="dialog" aria-modal="true" aria-labelledby="ende-h" hidden>

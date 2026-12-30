@@ -7,8 +7,9 @@
  *   tutto.ort       'start' | 'tisch' | 'training' – wohin die App nach dem Neuladen zurückgeht
  *   tutto.einst     {tempo, vib}
  *   tutto.training  das angefangene Trainingsspiel, tutto.coach sein Verlauf und die Bilanz
+ *   tutto.app       'installiert' | 'spaeter' – ob die Startseite das Installieren noch anbietet
  */
-import { $, toast, schliesse, TEST } from './dom.js';
+import { $, toast, oeffne, schliesse, TEST } from './dom.js';
 import { tisch } from './spieltisch.js';
 import { OnlineSitzung, TrainingSitzung } from './sitzung.js';
 import { server, neuerCode, neueKennung, codeAus, einladung, Netzfehler } from './netz.js';
@@ -16,7 +17,7 @@ import { saubererName, chefPlatz } from './tisch.js';
 import { MAX_PLAETZE, MIN_PLAETZE, setzeZufall } from './spiel.js';
 
 /** Dieselbe Fassung steht als VERSION in sw.js (tests/test-app.mjs vergleicht beide). */
-export const FASSUNG = 't1';
+export const FASSUNG = 't2';
 
 const speicher = {
   lies(key) { try { const t = localStorage.getItem(key); return t ? JSON.parse(t) : null; } catch { return null; } },
@@ -33,12 +34,14 @@ let S = null;                 // die laufende Sitzung
 let ansicht = 'start';
 let eingeladen = '';          // Code aus einer Einladung, solange der Name noch fehlt
 let umbenennen = false;
+let setztSich = 0;            // > 0: Die App nimmt gerade von selbst Platz (der Name ist bekannt)
 
 // ---------- Ansichten ----------
 
 function zeigeAnsicht(name) {
   ansicht = name;
   for (const a of ['start', 'lobby', 'spiel']) $(`s-${a}`).hidden = a !== name;
+  renderInstallieren();
   window.scrollTo(0, 0);
   wachBleiben();
 }
@@ -52,11 +55,29 @@ function meldung(text) {
 function merkeName(wert) {
   ich.name = saubererName(wert);
   speicher.schreib('tutto.ich', ich);
+  if (ich.name) speicherBehalten();
   return ich.name;
 }
 
+/** Den Browser bitten, den Speicher dieser App nicht von sich aus zu leeren. Installierte Apps bekommen das ohne Rückfrage. */
+function speicherBehalten() {
+  // Firefox fragt dafür den Nutzer – das wäre hier nur eine Störung.
+  if (!navigator.storage || !navigator.storage.persist || /Firefox/.test(navigator.userAgent)) return;
+  navigator.storage.persist().catch(() => {});
+}
+
+/** Der Name steht fest: als Zeile zeigen statt als leeres Feld – man sieht, dass er gemerkt ist. */
+function renderName(bearbeiten) {
+  const fest = !!ich.name && !bearbeiten;
+  $('name-zeile').hidden = !fest;
+  $('name-feld').hidden = fest;
+  $('name-anzeige').textContent = ich.name;
+  if (document.activeElement !== $('name')) $('name').value = ich.name;
+}
+
 function renderStart() {
-  $('name').value = ich.name;
+  renderName(false);
+  renderInstallieren();
   const t = speicher.lies('tutto.tisch');
   $('start-zurueck').hidden = !(t && t.code) && !eingeladen;
   $('start-zurueck-titel').textContent = eingeladen ? 'Du bist eingeladen' : 'Dein Tisch läuft noch';
@@ -127,8 +148,20 @@ function verdrahte(s) {
   });
 }
 
-/** An einen Online-Tisch gehen (neu: ihn erst aufmachen). */
+/**
+ * An einen Online-Tisch gehen (neu: ihn erst aufmachen). Wer einen Namen hat, wird dabei nicht gefragt – auch
+ * nicht für den Augenblick, in dem die Lobby schon steht und der Platz noch unterwegs ist.
+ */
 async function anTisch(code, neu) {
+  if (ich.name) setztSich++;
+  const mitNamen = !!ich.name;
+  try { await geheAnTisch(code, neu); } finally {
+    if (mitNamen) setztSich--;
+    if (S && ansicht === 'lobby') renderLobby();
+  }
+}
+
+async function geheAnTisch(code, neu) {
   beendeSitzung();
   meldung('');
   const s = new OnlineSitzung({ code, ich, server, tempo: TEST && TEST.takt ? TEST.takt : 1 });
@@ -220,7 +253,8 @@ function renderLobby() {
   band.textContent = bandText;
 
   const sitzt = l.platz >= 0;
-  $('lobby-beitreten').hidden = sitzt && !umbenennen;
+  const kommt = !sitzt && setztSich > 0;        // der eigene Platz ist gerade unterwegs
+  $('lobby-beitreten').hidden = (sitzt && !umbenennen) || kommt;
   $('lobby-beitreten').querySelector('h2').textContent = sitzt ? 'Dein Name' : 'Setz dich dazu';
   $('lobby-beitreten-form').querySelector('button').textContent = sitzt ? 'Speichern' : 'Mitspielen';
   if (document.activeElement !== $('lobby-name')) $('lobby-name').value = sitzt ? st.plaetze[l.platz].name : ich.name;
@@ -259,6 +293,7 @@ function renderLobby() {
   let hinweis = '';
   if (l.chef) hinweis = n < MIN_PLAETZE ? 'Zu zweit geht es los: Lade jemanden ein oder setz einen Bot dazu.' : 'Wer anfängt, wird ausgelost.';
   else if (sitzt) hinweis = chefName ? `Gleich geht es los: ${chefName} startet das Spiel.` : 'Der Gastgeber ist nicht mehr am Tisch.';
+  else if (kommt) hinweis = 'Einen Moment, du setzt dich an den Tisch.';
   $('lobby-hinweis').textContent = hinweis;
   $('lobby-verlassen').hidden = !sitzt;
 }
@@ -292,6 +327,10 @@ $('lobby-zurueck').addEventListener('click', zurStartseite);
 // Schon beim Tippen merken: Wer danach gleich auf eine Einladung tippt, soll nicht noch einmal gefragt werden.
 $('name').addEventListener('input', () => { merkeName($('name').value); });
 $('name').addEventListener('change', () => { $('name').value = merkeName($('name').value); });
+// Das Feld bleibt stehen, bis die Startseite das nächste Mal gezeichnet wird: Würde es beim Verlassen sofort
+// zur Zeile, rutschte der Knopf darunter genau in dem Moment weg, in dem man ihn antippt.
+$('name').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') $('name').blur(); });
+$('name-aendern').addEventListener('click', () => { renderName(true); $('name').focus(); $('name').select(); });
 function nameOderBitte() {
   const name = merkeName($('name').value);
   if (!name) { meldung('Trag erst deinen Namen ein – so sehen dich die anderen am Tisch.'); $('name').focus(); }
@@ -324,8 +363,16 @@ $('start-zurueck-knopf').addEventListener('click', () => {
 $('start-vergessen').addEventListener('click', () => { speicher.weg('tutto.tisch'); renderStart(); });
 $('training-knopf').addEventListener('click', starteTraining);
 
-/** Eine Einladung steht hinter dem # der Adresse. Sie wird gleich herausgenommen, damit sie nicht liegen bleibt. */
+/**
+ * Eine Einladung steht hinter dem # der Adresse (…#tisch=abcd-efgh-jkmn). Sie wird gleich herausgenommen, damit
+ * sie nicht liegen bleibt. #training kommt vom Kurzbefehl am App-Symbol (langer Druck) und startet das Training.
+ */
 function einladungAusAdresse() {
+  if (location.hash === '#training') {
+    history.replaceState(history.state, '', location.pathname + location.search);
+    starteTraining();
+    return true;
+  }
   const code = /tisch=/.test(location.hash) ? codeAus(location.hash) : '';
   if (!code) return false;
   history.replaceState(history.state, '', location.pathname + location.search);
@@ -355,20 +402,62 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('online', () => { if (S && S.wecke) S.wecke(); });
 
+// Als App aufs Handy. Läuft die Seite im Browser, bietet die Startseite oben das Installieren an (ein schmales
+// Band; nach „Später“ nur noch ein Textknopf unten) und die Lobby einen Textknopf. Wo der Browser es selbst kann
+// (Chrome und Samsung Internet auf Android), geht sein eigener Dialog auf – der Browser gibt ihn erst frei, wenn
+// man die Seite angetippt und eine halbe Minute offen hatte. Bis dahin und überall sonst zeigt ein Blatt die
+// Schritte (iPhone: über Teilen). Läuft sie schon als App, ist davon nichts zu sehen; ist sie installiert und
+// die Seite geht trotzdem im Browser auf, auch nicht. tutto.app merkt sich das: 'installiert' oder 'spaeter'.
+// Entfernt jemand die App, meldet sich der Browser wieder mit beforeinstallprompt – dann gilt das Angebot wieder.
 let installFrage = null;
+const laeuftAlsApp = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const istApple = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function renderInstallieren() {
+  const stand = speicher.lies('tutto.app');
+  const anbieten = !laeuftAlsApp() && stand !== 'installiert';
+  $('app-band').hidden = !anbieten || stand === 'spaeter' || !!eingeladen;
+  $('start-installieren').hidden = !anbieten || !$('app-band').hidden;
+  $('lobby-installieren').hidden = !anbieten;
+  $('inst-jetzt').hidden = !installFrage;
+}
+async function installieren() {
+  if (!installFrage) {
+    $('inst-android').hidden = istApple();
+    $('inst-ios').hidden = !istApple() && /Android/.test(navigator.userAgent);
+    $('inst-jetzt').hidden = true;
+    oeffne('blatt-installieren');
+    return;
+  }
+  const frage = installFrage;
+  installFrage = null;                       // der Browser lässt jede Frage nur einmal stellen
+  schliesse();
+  renderInstallieren();
+  try {
+    await frage.prompt();
+    const antwort = await frage.userChoice;
+    if (antwort && antwort.outcome === 'accepted') merkeApp('installiert');
+  } catch { /* dann eben über das Menü des Browsers */ }
+}
+function merkeApp(stand) {
+  speicher.schreib('tutto.app', stand);
+  renderInstallieren();
+}
 window.addEventListener('beforeinstallprompt', (ev) => {
-  ev.preventDefault();
+  ev.preventDefault();                       // nicht von selbst aufgehen lassen, sondern am eigenen Knopf
   installFrage = ev;
-  $('installieren').hidden = false;
+  // Der Browser bietet es an, also ist die App (nicht mehr) installiert.
+  if (speicher.lies('tutto.app') === 'installiert') speicher.weg('tutto.app');
+  renderInstallieren();
 });
-$('installieren').addEventListener('click', async () => {
-  if (!installFrage) return;
-  installFrage.prompt();
-  await installFrage.userChoice.catch(() => {});
+for (const id of ['installieren', 'start-installieren', 'lobby-installieren', 'inst-jetzt']) $(id).addEventListener('click', installieren);
+$('app-band-spaeter').addEventListener('click', () => merkeApp('spaeter'));
+window.addEventListener('appinstalled', () => {
   installFrage = null;
-  $('installieren').hidden = true;
+  merkeApp('installiert');
+  schliesse();
+  toast('Installiert. Tutto liegt jetzt bei deinen Apps.');
 });
-window.addEventListener('appinstalled', () => { $('installieren').hidden = true; });
+if (laeuftAlsApp()) speicher.schreib('tutto.app', 'installiert');
 
 // Offline-Betrieb, nur über http(s). Nach einer neuen Fassung einmal neu laden – aber nur, wenn vorher schon der
 // eigene Worker die Seite hatte (beim allerersten Besuch gibt es noch keinen, ein Neuladen brächte nichts).
@@ -397,6 +486,7 @@ if (TEST) TEST.zufall = setzeZufall;
 
 // ---------- Los ----------
 
+if (ich.name) speicherBehalten();
 renderStart();
 if (!einladungAusAdresse()) {
   const ort = speicher.lies('tutto.ort');

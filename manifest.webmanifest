@@ -1,6 +1,7 @@
 {
   "name": "Tutto – Würfelspiel für die Familie",
   "short_name": "Tutto",
+  "description": "Tutto zusammen spielen: jeder am eigenen Handy, freie Plätze übernehmen Bots. Dazu ein Training mit Coach, das ohne Internet läuft. Inoffizielle Umsetzung.",
   "id": "/Tutto/",
   "start_url": ".",
   "scope": ".",
@@ -9,10 +10,20 @@
   "background_color": "#eef1f5",
   "theme_color": "#2743c9",
   "lang": "de",
+  "categories": ["games"],
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
     { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
     { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "Training gegen den Bot", "short_name": "Training", "url": "./#training", "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }] }
+  ],
+  "screenshots": [
+    { "src": "bilder/tisch.png", "sizes": "720x1480", "type": "image/png", "form_factor": "narrow", "label": "Am Tisch: Karte, Würfel und der Stand aller Spieler" },
+    { "src": "bilder/lobby.png", "sizes": "720x1480", "type": "image/png", "form_factor": "narrow", "label": "Tisch aufmachen, Familie einladen, Bots dazusetzen" },
+    { "src": "bilder/training.png", "sizes": "720x1480", "type": "image/png", "form_factor": "narrow", "label": "Training: Der Coach sagt, ob die Entscheidung optimal war" },
+    { "src": "bilder/start.png", "sizes": "720x1480", "type": "image/png", "form_factor": "narrow", "label": "Zusammen spielen oder allein trainieren" }
   ]
 }

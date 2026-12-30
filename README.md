@@ -31,18 +31,23 @@ zusammen spielen können“. Auf Nachfrage:
 Aus seinen anderen Apps übernommen: „Generell sollen all meine Apps auch so weit wie möglich offline
 funktionieren“ – das Training läuft ganz ohne Netz, die App-Hülle liegt im Vorrat des Service Workers.
 
+Nach der ersten Fassung, 30.12.2026: „Wenn man einmal nen Namen ausgewählt hat soll sich die app den natürlich
+merken. Also es soll Sone richtige app sein die man sich aufs Handy lädt und so“. Daraus wurde Fassung t2:
+Der gemerkte Name steht sichtbar auf der Startseite, und die App bietet selbst an, sich installieren zu lassen
+– siehe „Als App aufs Handy“.
+
 ## So spielt die Familie
 
 1. Tobi öffnet die App, trägt seinen Namen ein und tippt **Tisch aufmachen**.
 2. **Einladen** öffnet das Teilen-Menü des Handys: Der Link geht zum Beispiel in die Familiengruppe.
 3. Wer den Link antippt, landet in der App, gibt einmal seinen Namen ein und sitzt am Tisch. Der Name wird auf
-   dem Handy gemerkt.
+   dem Handy gemerkt: Bei der nächsten Einladung geht es ohne Frage direkt an den Tisch.
 4. Der Gastgeber setzt, wenn er will, Bots dazu und tippt **Spiel starten**.
 5. Wer dran ist, tippt **Karte ziehen**, dann die Würfel, die zur Seite sollen, und entscheidet. Alle anderen
    sehen denselben Ablauf auf ihrem Handy.
 
-Als App aufs Handy: in Chrome „Zum Startbildschirm hinzufügen“ oder auf der Startseite „Als App installieren“
-(erscheint, wenn der Browser es anbietet).
+Als App aufs Handy: auf der Startseite oben **Installieren** (Band „Tutto als App“), in der Lobby „Als App
+installieren“. Mehr dazu unter „Als App aufs Handy“.
 
 Was unterwegs passieren kann:
 
@@ -100,9 +105,9 @@ Vanilla-ES-Module ohne Bauschritt, keine Abhängigkeiten zur Laufzeit.
 | `js/coach.js` | bewertet und begründet Entscheidungen |
 | `js/logik.js`, `js/daten.js` | Würfel, Wahrscheinlichkeiten, Zug-Rechnung; die Tabelle des Solvers |
 | `js/netz.js`, `js/config.js` | die drei Aufrufe zum Server, Codes und Einladungen; Adresse und öffentlicher Schlüssel |
-| `sw.js`, `manifest.webmanifest` | Vorrat für den Betrieb ohne Netz, Installation |
+| `sw.js`, `manifest.webmanifest`, `bilder/` | Vorrat für den Betrieb ohne Netz; Installation, Kurzbefehl „Training“, Bilder für den Installieren-Dialog |
 | `supabase/tutto.sql` | Tabellen und Funktionen der Online-Tische |
-| `werkzeug/` | Solver (`solver.c`), Tabelle bauen (`daten_bauen.py`), Vergleichspartien (`partien.mjs`), Symbole (`icons.mjs`) |
+| `werkzeug/` | Solver (`solver.c`), Tabelle bauen (`daten_bauen.py`), Vergleichspartien (`partien.mjs`), Symbole (`icons.mjs`), Bilder für den Installieren-Dialog (`bilder.mjs`) |
 | `tests/` | siehe „Tests“ |
 
 **Bilder.** Jede Aktion im Spiel hängt kleine Momentaufnahmen an eine Liste: Zug beginnt, Karte aufgedeckt,
@@ -112,7 +117,8 @@ egal wie oft sein Handy gerade nachgesehen hat. Wer zu viel verpasst hat (mehr a
 springt direkt zum Stand.
 
 Auf dem Handy liegt (localStorage): `tutto.ich` (Kennung und Name), `tutto.tisch` (Code des letzten Tischs),
-`tutto.ort` (wohin die App nach dem Neuladen zurückgeht), `tutto.einst`, `tutto.training`, `tutto.coach`.
+`tutto.ort` (wohin die App nach dem Neuladen zurückgeht), `tutto.einst`, `tutto.training`, `tutto.coach`,
+`tutto.app` (ob die Startseite das Installieren noch anbietet).
 
 ## Online-Tisch
 
@@ -204,6 +210,81 @@ Den Coach gibt es nur im Training: Nur dort (zwei Spieler, jedes Mal neu gemisch
 Claude-Konto dessen, der zuschaut; eine öffentliche App bräuchte dafür einen API-Schlüssel im Code, und der
 gehört nicht in ein öffentliches Repo. Die festen Begründungen des Solvers sind dieselben wie dort.
 
+## Als App aufs Handy
+
+Tobi, 30.12.2026: „Wenn man einmal nen Namen ausgewählt hat soll sich die app den natürlich merken. Also es
+soll Sone richtige app sein die man sich aufs Handy lädt und so“.
+
+**Der Name.** Wird beim ersten Tippen auf dem Handy gespeichert (`tutto.ich`, zusammen mit der Kennung des
+Handys) und bleibt. Die Startseite zeigt ihn danach als Zeile „Du spielst als Tobi“ mit **Ändern** statt als
+Feld – so sieht man, dass er gemerkt ist. Wer sich am Tisch umbenennt, ändert auch den gemerkten Namen. Eine
+Einladung führt mit gemerktem Namen ohne Frage an den Tisch – auch nicht für den Augenblick, in dem die Lobby
+schon steht und der eigene Platz noch zum Server unterwegs ist (in t1 blitzte dort kurz „Setz dich dazu“ auf;
+jetzt steht „Einen Moment, du setzt dich an den Tisch.“). Die App bittet den Browser, ihren Speicher nicht
+von sich aus zu leeren (`navigator.storage.persist()`; Firefox würde dafür nachfragen und wird ausgelassen).
+
+Wo der Name trotzdem weg sein kann – das liegt am Gerät, nicht an der App:
+
+- Er gilt pro Handy und pro Browser. Auf Android teilen sich Chrome und die aus Chrome installierte App
+  denselben Speicher ([web.dev: WebAPKs](https://web.dev/articles/webapks)); wer die Seite in Samsung Internet
+  öffnet und in Chrome installiert, tippt ihn einmal neu.
+- Auf dem iPhone hat die installierte App einen eigenen Speicher: Sie fragt einmal neu. Safari allein löscht
+  den Speicher einer Seite, mit der man sieben Tage Safari-Nutzung lang nichts gemacht hat; auf den
+  Home-Bildschirm gelegte Web-Apps haben ihren eigenen Zähler und sind davon praktisch ausgenommen
+  ([WebKit: Full Third-Party Cookie Blocking and More](https://webkit.org/blog/10218/full-third-party-cookie-blocking-and-more/)).
+  Das sagt die Anleitung fürs iPhone in zwei Sätzen.
+- Der Speicher gehört zur Adresse `finanzdienste.github.io` und damit allen Apps dort gemeinsam: „Websitedaten
+  löschen“ für eine davon löscht auch Namen und Tisch von Tutto.
+
+**Installieren.** Tutto bleibt eine Web-App – wie Freizeit und Boxenstopp, so hat Tobi es beim Aufsetzen
+gewählt –, verhält sich nach dem Installieren aber wie eine App: eigenes Symbol, eigenes Fenster ohne
+Browserleiste, startet ohne Netz. Auf Android macht Chrome daraus ein richtiges Paket (WebAPK), das in der
+App-Übersicht und in den Einstellungen des Handys steht ([web.dev: WebAPKs](https://web.dev/articles/webapks)).
+
+- Startseite, solange die Seite im Browser läuft: oben das Band **Tutto als App** mit **Installieren** und
+  einem Kreuz für „Später“. Nach „Später“ bleibt unten der Textknopf „Als App installieren“. Wer mit einer
+  Einladung kommt und noch keinen Namen hat, sieht erst nur den Textknopf. Die Lobby hat denselben Textknopf.
+- Kann der Browser selbst installieren (Chrome, Samsung Internet), öffnet der Knopf dessen Dialog. Chrome gibt
+  ihn erst frei, wenn man die Seite einmal angetippt und 30 Sekunden offen hatte
+  ([web.dev: Install criteria](https://web.dev/articles/install-criteria)). Bis dahin, und überall sonst,
+  zeigt ein Blatt die Schritte: Android (Chrome-Menü, Samsung Internet) oder iPhone (Safari → Teilen → „Zum
+  Home-Bildschirm“), je nach Gerät. Meldet sich der Browser, während das Blatt offen ist, bekommt es den Knopf
+  „Jetzt installieren“.
+- Der Dialog von Chrome auf Android zeigt Beschreibung und vier Bilder der App
+  ([web.dev: Richer Install UI](https://web.dev/articles/web-apps/richer-install-ui)): `description` und
+  `screenshots` im Manifest, die Bilder liegen in `bilder/` (720 × 1480) und kommen aus
+  `node werkzeug/bilder.mjs`. Sie liegen nicht im Vorrat des Service Workers – nur der Browser holt sie, beim
+  Installieren.
+- Läuft die Seite als App (`display-mode: standalone`), ist vom Installieren nichts zu sehen. Ist sie
+  installiert und geht trotzdem im Browser auf, auch nicht: `tutto.app` merkt sich `installiert`
+  (Ereignis `appinstalled`, angenommener Dialog oder ein Start als App) oder `spaeter`. Bietet der Browser das
+  Installieren wieder an, ist die App entfernt worden – dann gilt das Angebot wieder.
+- Langer Druck auf das App-Symbol zeigt den Kurzbefehl **Training** (`shortcuts` im Manifest, Adresse
+  `…/#training`).
+- Kleinigkeiten, die eine App von einer Seite unterscheiden: kein Zoom beim schnellen Doppeltipp, Knöpfe und
+  Würfel lassen sich nicht markieren.
+- Neue Fassungen: Die Seite in der App holt sich der Service Worker beim Start (ein Neuladen, siehe „Ohne
+  Netz“). Was im Manifest steht (Name, Symbol, Kurzbefehl), übernimmt Chrome für ein installiertes Paket erst
+  später – es sieht höchstens alle 24 Stunden nach und tauscht das Paket, wenn die App zu ist und das Handy am
+  Strom und im WLAN hängt ([web.dev: Manifest updates](https://web.dev/articles/manifest-updates)).
+
+Einladungen: Auf Android öffnen Links in den Ordner der App die installierte App, wenn sie aus Chrome
+installiert wurde ([web.dev: WebAPKs](https://web.dev/articles/webapks)); auf dem iPhone öffnen sie nach
+allem, was sich dazu findet, weiter Safari (die Anleitung sagt „meist“). Für Android verspricht die App dazu
+nichts – in beiden Fällen kommt man an den Tisch.
+
+Nicht im Play Store. Das ginge (die Web-App in eine Android-Hülle gepackt), kostet einmalig 25 US-Dollar für
+das Entwicklerkonto und verlangt bei einem neuen privaten Konto vorher einen geschlossenen Test mit zwölf
+Leuten über 14 Tage
+([Google Play: Testanforderungen](https://support.google.com/googleplay/android-developer/answer/14151465),
+[Registrierung](https://support.google.com/googleplay/android-developer/answer/6112435)). iPhones hätten davon
+nichts. Entscheidet Tobi.
+
+Geprüft in `tests/test-start.mjs` (Name, Einladungen, Band, Blatt, nachgestellter Dialog des Browsers, als App,
+Kurzbefehl), `tests/test-app.mjs` (Manifest: installierbar, Bilder, Kurzbefehl) und `tests/test-offline.mjs`
+(Name, Anleitung und Kurzbefehl ohne Netz). Nicht prüfbar ohne echtes Handy: der Dialog von Chrome selbst, das
+installierte Paket, das iPhone.
+
 ## Ohne Netz
 
 - App-Hülle im Vorrat von `sw.js` (alle Module, Schriften, Symbole). Seitenaufrufe erst Netz, sonst Vorrat;
@@ -217,7 +298,7 @@ Geprüft in `tests/test-offline.mjs` (Server wirklich abgeschaltet).
 
 ## Tests
 
-`node tests/lauf.mjs` (alles, etwa zwei Minuten) und `npm run lint`. Jeder Test ist ein eigenes Programm.
+`node tests/lauf.mjs` (alles, gut zwei Minuten) und `npm run lint`. Jeder Test ist ein eigenes Programm.
 
 | Test | Was er prüft |
 |---|---|
@@ -226,10 +307,11 @@ Geprüft in `tests/test-offline.mjs` (Server wirklich abgeschaltet).
 | `test-bot` | zu zweit gleich dem Solver; Partien mit zwei bis sechs Bots; klare Lagen mit mehreren Plätzen |
 | `test-sql` | `supabase/tutto.sql` in einem echten Postgres (PGlite): Versionen, Bilder, Grenzen, Rechte |
 | `test-sitzung` | mehrere Handys ohne Browser gegen das echte SQL: ganze Partien, verlorene Antworten, Gastgeber fällt aus, jemand geht, jemand steigt ein, Tisch weg, neuere Fassung |
-| `test-app` | Vorrat des Service Workers vollständig, alle Elemente da, nichts von fremden Servern, keine Schlüssel |
+| `test-app` | Vorrat des Service Workers vollständig, alle Elemente da, Manifest installierbar (Bilder, Kurzbefehl), nichts von fremden Servern, keine Schlüssel |
+| `test-start` | der Name bleibt (Neuladen, neues Fenster, Umbenennen, zweite Einladung ohne Frage); Installieren: Band, „Später“, Schritte je Gerät, nachgestellter Dialog des Browsers, als App nichts davon; Kurzbefehl ins Training |
 | `test-training` | Training im Browser mit vorgegebenen Karten und Würfen; der Coach sagt, was der Solver sagt |
 | `test-online` | vier Handys im Browser: Einladung, Lobby, Partie, jemand ist weg, Einsteigen, Ergebnis, nochmal, Verlassen |
-| `test-offline` | App, Training und Coach ohne Server |
+| `test-offline` | App, Training und Coach ohne Server; gemerkter Name, Anleitung zum Installieren und Kurzbefehl ohne Netz |
 
 Die Browsertests laufen am Handyformat 360 × 740 und prüfen, dass nichts über den Rand ragt.
 
@@ -237,8 +319,9 @@ Die Browsertests laufen am Handyformat 360 × 740 und prüfen, dass nichts über
 
 1. Tests und Linter grün.
 2. Hat sich eine Datei aus `SHELL` geändert: `VERSION` in `sw.js` und `FASSUNG` in `js/app.js` hochzählen.
-3. Push auf `main`; GitHub Pages liefert aus. Live prüfen: `sw.js` laden und `VERSION` vergleichen.
-4. Hat sich `supabase/tutto.sql` geändert: über den Supabase-Connector als Migration einspielen (nach grünem
+3. Sieht die App deutlich anders aus: `node werkzeug/bilder.mjs` (Bilder für den Installieren-Dialog).
+4. Push auf `main`; GitHub Pages liefert aus. Live prüfen: `sw.js` laden und `VERSION` vergleichen.
+5. Hat sich `supabase/tutto.sql` geändert: über den Supabase-Connector als Migration einspielen (nach grünem
    `test-sql` und `test-sitzung`), danach die Sicherheitshinweise des Projekts ansehen.
 
 Stand 30.12.2026 (Fassung t1):
@@ -271,4 +354,6 @@ sie niemand für ein Familienmitglied hält.
 - Ein Handy, das reihum geht (Tobi wollte: jeder am eigenen).
 - Coach am Online-Tisch (wäre dort nicht exakt, siehe oben).
 - Töne und Mitteilungen aufs gesperrte Handy.
+- Eine App im Play Store oder App Store (siehe „Als App aufs Handy“) – Tutto wird aus dem Browser installiert.
+- Der Name auf einem Konto statt auf dem Handy: Es gibt keine Anmeldung, also merkt ihn sich jedes Gerät selbst.
 - Schutz gegen Schummeln am eigenen Tisch (siehe „Online-Tisch“).

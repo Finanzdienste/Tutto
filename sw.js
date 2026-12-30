@@ -16,7 +16,7 @@
  * js/app.js (tests/test-app.mjs vergleicht beide und prüft, dass in SHELL nichts fehlt).
  */
 
-const VERSION = 't1';
+const VERSION = 't2';
 const CACHE = `tutto-${VERSION}`;
 
 const SHELL = [
