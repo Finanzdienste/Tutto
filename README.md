@@ -197,8 +197,9 @@ Tobi, 30.12.2026: „Lass mal in die app noch ne Knopf einbauen "Einen Freund ei
 Freunde per WhatsApp einladen können.“ Bis t3 gab es nur in der Lobby einen Knopf, der das Teilen-Menü des
 Handys öffnete. Jetzt heißt er überall **Freunde einladen** und öffnet ein Blatt mit der fertigen Nachricht:
 
-- **Von der Startseite** geht die Adresse der App hinaus („Lust auf eine Runde Tutto? …“). Das Blatt sagt dazu:
-  Wer zusammen spielen will, macht danach einen Tisch auf und lädt von dort ein.
+- **Von der Startseite** geht die Adresse der App hinaus („Lust auf eine Runde Tutto? …“). Wer gleich zusammen
+  spielen will, tippt darunter **Tisch aufmachen und einladen**: Der Tisch geht auf, und dasselbe Blatt
+  zeigt sofort dessen Link (seit t5; in t4 stand dort nur ein Satz, dass man das selbst tun soll).
 - **Aus der Lobby und aus dem Menü am Tisch** geht der Link an diesen Tisch hinaus („Komm an meinen
   Tutto-Tisch. …“). Einladen dürfen alle am Tisch, nicht nur der Gastgeber.
 - **Per WhatsApp schicken** öffnet `https://wa.me/?text=…`: WhatsApp zeigt die Kontakte zur Auswahl, der Text steht

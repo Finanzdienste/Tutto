@@ -40,7 +40,7 @@ let w = await whatsapp(T);
 gleich('Startseite: WhatsApp bekommt genau die Nachricht, die im Blatt steht', w.nachricht, await nachrichtImBlatt(T));
 check('… mit der Adresse der App, ohne alles dahinter', w.nachricht.endsWith(` ${APP_URL}`) && /Tutto/.test(w.nachricht) && !/tisch=|quelle/.test(w.nachricht), w.nachricht);
 check('der Link geht zu wa.me, ohne Telefonnummer: Den Freund sucht man in WhatsApp aus', w.wohin === 'https://wa.me/' && w.nurText && w.ziel === '_blank' && /noopener/.test(w.rel), w);
-check('das Blatt sagt, dass man für einen gemeinsamen Tisch von dort einlädt', /mach danach einen Tisch auf/.test(await text(T, '#einladen-wozu')));
+check('wer gleich zusammen spielen will, kann von hier einen Tisch aufmachen', await T.locator('#einladen-tisch').isVisible());
 const [fenster] = await Promise.all([tobi.ctx.waitForEvent('page'), T.click('#einladen-whatsapp')]);
 await fenster.waitForLoadState();
 check('der grüne Knopf öffnet WhatsApp mit dem fertigen Text', gerufen.length === 1 && new URL(gerufen[0]).searchParams.get('text') === w.nachricht, gerufen);
@@ -48,11 +48,20 @@ await fenster.close();
 await T.waitForFunction(() => document.getElementById('schleier').hidden, null, { timeout: 5000 });
 check('danach ist das Blatt zu, die App steht noch da', await T.locator('#s-start').isVisible());
 
-// ---------- Vom Tisch: der Link dieses Tischs ----------
+// ---------- „Tisch aufmachen und einladen“: ein Tipp, und der Link an den Tisch liegt bereit ----------
+await T.click('#einladen-knopf');
+await T.click('#einladen-tisch');
+check('ohne Namen fragt die App erst danach', await T.locator('#s-start').isVisible() && !(await T.locator('#blatt-einladen').isVisible()) && /Namen/.test(await text(T, '#start-meldung')) && await T.evaluate(() => document.activeElement.id === 'name'));
 await T.fill('#name', 'Tobi');
-await T.click('#tisch-neu');
+await T.click('#einladen-knopf');
+await T.click('#einladen-tisch');
 await T.waitForSelector('#s-lobby:not([hidden])');
+await T.waitForSelector('#blatt-einladen:not([hidden])');
+check('mit Namen: Der Tisch ist offen, und das Blatt zeigt gleich seinen Link', /#tisch=/.test((await whatsapp(T)).nachricht) && !(await T.locator('#einladen-gleich').isVisible()));
+await T.click('#blatt-einladen [data-zu]');
 await sitzt(T, 'Tobi');
+
+// ---------- Vom Tisch: der Link dieses Tischs ----------
 await T.click('#lobby-einladen');
 await T.waitForSelector('#blatt-einladen:not([hidden])');
 w = await whatsapp(T);
@@ -105,8 +114,12 @@ check('die Lobby fragt, ob Tutto neu ist – auch den Gastgeber, der noch nie ge
 await K.click('#lobby-neu-knopf');
 await macheSchritt(K, SCHRITTE[0]);
 await bereit(K, SCHRITTE[1].titel);
-// Das Lebenszeichen am Tisch kommt weiter an: Älter machen, und es wird von selbst wieder frisch.
+// Das Lebenszeichen am Tisch kommt weiter an: Älter machen, und es wird von selbst wieder frisch. Erst wenn der
+// Server es so sieht (und Tobis Handy danach noch einmal nachgesehen hat), zählt, was in Tobis Lobby steht.
 await D.sql("update tutto_da set zuletzt = now() - interval '90 seconds'");
+const frisch = async () => (await D.sql("select count(*)::int as n from tutto_da where zuletzt > now() - interval '20 seconds'")).rows[0].n;
+for (let i = 0; i < 300 && await frisch() < 2; i++) await T.waitForTimeout(50);
+await T.waitForTimeout(300);
 await T.waitForFunction(() => [...document.querySelectorAll('#lobby-plaetze li')].filter((li) => li.dataset.weg === 'false').length === 2, null, { timeout: 15000 });
 check('während Kim übt, sitzt sie für die anderen weiter am Tisch', await kimDa() && await K.locator('#tutor').isVisible());
 await K.goBack();

@@ -23,8 +23,6 @@ function urteil({ karte, punkte = 0, wurf, pos, aktion, a = 0, b = 0, posRunde =
 }
 const breite = (seite) => seite.evaluate(() => document.documentElement.scrollWidth);
 const dranBin = (seite) => seite.waitForFunction(() => !document.getElementById('alle-knopf').hidden, null, { timeout: 15000 });
-/** Nach dem Laden zieht das Spiel von selbst eine Karte – bei Stop, Feuerwerk oder Niete geht der Zug gleich weiter. */
-const dranBinOderEnde = (seite) => seite.waitForFunction(() => !document.getElementById('alle-knopf').hidden || !document.getElementById('blatt-ende').hidden, null, { timeout: 15000 });
 const bis = async (f, ms = 15000) => { const t0 = Date.now(); while (!(await f())) { if (Date.now() - t0 > ms) throw new Error('dauert zu lange'); await new Promise((r) => setTimeout(r, 20)); } };
 const wuerfel = (seite, pos) => seite.locator(`#wurf [data-pos="${pos}"]`);
 const gedrueckt = (seite) => seite.evaluate(() => [...document.querySelectorAll('#wurf .w')].map((w) => (w.getAttribute('aria-pressed') === 'true' ? 1 : 0)).join(''));
@@ -249,9 +247,11 @@ await s.evaluate(({ d }) => { for (const p of d.plaetze) delete p.stufe; localSt
 await s.reload();
 await s.click('#bots-knopf');
 gleich('ein Spiel aus der vorigen Fassung geht weiter, auf Schwer wie bisher', await text(s, '#bots-weiter'), 'Weiterspielen Runde 4 gegen einen Bot auf Schwer');
+// Karte und Wurf stehen fest – sonst käme bei Stop, Feuerwerk oder einer Niete erst der Bot dran.
+await gibVor(s, [K('200'), ...W(1, 2, 2, 3, 3, 4)]);
 await s.click('#bots-weiter');
-await dranBinOderEnde(s);
-gleich('… mit seinem Stand', await text(s, '#tafel .spieler:last-child .punkte'), '900');
+await dranBin(s);
+gleich('… mit seinem Stand', await s.locator('#tafel .spieler .punkte').allInnerTexts(), ['1.200', '900']);
 await s.click('#menue-knopf');
 await s.click('#menue-start');
 // Unsinn im Speicher (kaputt, zu viele Plätze): Es beginnt einfach ein neues Spiel.

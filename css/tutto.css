@@ -126,7 +126,7 @@ input[type="text"]::placeholder{color:var(--leise);opacity:.85}
 .becher:active svg{transform:rotate(var(--d)) translateY(3px)}
 .becher.gewuerfelt svg{opacity:.42;animation:landen .34s var(--feder) backwards}
 .becher.gewuerfelt svg:nth-child(2n){animation-delay:.04s} .becher.gewuerfelt svg:nth-child(3n){animation-delay:.08s}
-.becher.gewuerfelt svg.zaehlt{opacity:1;outline:3px solid var(--gold);outline-offset:1px}
+.becher.gewuerfelt svg.zaehlt{opacity:1;outline:3px solid var(--gold);outline-offset:-1px}
 .becher.rollt svg{animation:kullern .4s linear infinite}
 .becher.rollt svg:nth-child(2n){animation-duration:.34s;animation-direction:reverse} .becher.rollt svg:nth-child(3n){animation-duration:.46s}
 

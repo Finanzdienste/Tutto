@@ -24,7 +24,7 @@ import { ABLAUF } from './tutorial.js';
 import { melden } from './melden.js';
 
 /** Dieselbe Fassung steht als VERSION in sw.js (tests/test-app.mjs vergleicht beide). */
-export const FASSUNG = 't4';
+export const FASSUNG = 't5';
 
 const speicher = {
   lies(key) { try { const t = localStorage.getItem(key); return t ? JSON.parse(t) : null; } catch { return null; } },
@@ -431,8 +431,9 @@ async function verlassen() {
 // Tobi, 30.12.2026: „Lass mal in die app noch ne Knopf einbauen "Einen Freund einladen" oder so mit dem sie ihre
 // Freunde per WhatsApp einladen können.“ Ein Blatt, zwei Fälle: Sitzt man an einem Tisch (Lobby oder Partie),
 // geht der Link dieses Tischs hinaus – wer ihn antippt, sitzt mit am Tisch. Von der Startseite aus geht die
-// Adresse der App hinaus. WhatsApp bekommt den fertigen Text über wa.me (README „Freunde einladen“); „Anders
-// teilen“ nimmt das Teilen-Menü des Handys, „Link kopieren“ geht immer, auch ohne Netz.
+// Adresse der App hinaus; wer gleich zusammen spielen will, macht von dort mit einem Tipp einen Tisch auf und hat
+// das Blatt mit dessen Link vor sich. WhatsApp bekommt den fertigen Text über wa.me (README „Freunde einladen“);
+// „Anders teilen“ nimmt das Teilen-Menü des Handys, „Link kopieren“ geht immer, auch ohne Netz.
 const appAdresse = () => location.href.split('#')[0].split('?')[0];
 function einladungJetzt() {
   if (S && S.art === 'online') {
@@ -445,7 +446,7 @@ function einladungJetzt() {
   return {
     titel: 'Freunde einladen', url: appAdresse(),
     text: 'Lust auf eine Runde Tutto? Das Würfelspiel läuft direkt im Handy, ohne Anmeldung:',
-    wozu: 'Das schickt die App weiter. Wollt ihr zusammen spielen, mach danach einen Tisch auf und lade von dort ein – dann landen deine Freunde gleich an deinem Tisch.',
+    wozu: 'Wer den Link antippt, hat die App und kann losspielen.',
   };
 }
 beiBlatt('blatt-einladen', () => {
@@ -456,6 +457,13 @@ beiBlatt('blatt-einladen', () => {
   $('einladen-link').textContent = e.url;
   $('einladen-whatsapp').href = `https://wa.me/?text=${encodeURIComponent(`${e.text} ${e.url}`)}`;
   $('einladen-teilen').hidden = !navigator.share;
+  $('einladen-gleich').hidden = !!(S && S.art === 'online');
+});
+$('einladen-tisch').addEventListener('click', async () => {
+  schliesse();
+  if (!nameOderBitte()) return;
+  await anTisch(neuerCode(), true);
+  if (S && S.art === 'online' && ansicht === 'lobby') oeffne('blatt-einladen');
 });
 $('einladen-whatsapp').addEventListener('click', () => { setTimeout(schliesse, 300); });
 $('einladen-teilen').addEventListener('click', async () => {
