@@ -631,7 +631,11 @@ Stand 30.12.2026 (Fassungen t4 bis t6: Freunde einladen, Bots in drei Stufen, Tu
 - t6 an der Live-Adresse mit zwei Browserprofilen, die seit der Prüfung von t3 dessen Vorrat hatten (ein fremdes
   Gerät und eines mit Tobis Zeichen): erst t3, dann von selbst t6, kein Fehler, Name noch da, der alte Vorrat weg;
   der Coach nur auf dem Gerät mit Tobis Zeichen. Dasselbe lokal mit den echten Dateien von t1, t3 und t5.
+- Danach der ganze Durchgang noch einmal mit t6: 21 Punkte, 102 Aufrufe, kein Fehler.
 - Diese Browser geben sich als ferngesteuert zu erkennen, darum hat die App dabei nichts an Tobis Übersicht gemeldet.
+  Eine der Probepartien war nach einer Runde vorbei (Kleeblatt, in der Datenbank nachgesehen) und zählte deshalb als
+  beendete Partie; der Zähler des Tages ist um diese eine zurückgesetzt. Fünf Probetische bleiben liegen, der Server
+  räumt sie nach 30 Tagen ohne Änderung weg.
 - Nicht geprüft, weil es ein echtes Handy braucht: WhatsApp selbst, das Teilen-Menü, Vibrieren, Zurück-Taste und
   Safari auf dem iPhone.
 
