@@ -37,7 +37,7 @@ function liefere(fassung, { wieBisT5 = false, nur = null } = {}) {
   if (!wieBisT5) return;
   // Bis t5: der Code als gewöhnliches Modul, keine Prüfung in der Seite, und der Worker holt die Seite vom Netz.
   aendere('index.html', (s) => s.replace(/<script>\n\/\* Nie zwei Fassungen[\s\S]*?<\/script>\n/, '').replace(/<script>\n\(function \(\) \{\n {2}function starte[\s\S]*?<\/script>/, '<script type="module" src="js/app.js"></script>'));
-  aendere('js/app.js', (s) => s.replace("speicher.schreib('tutto.fassung', FASSUNG);\n", ''));
+  aendere('js/app.js', (s) => s.replace("speicher.schreib('tutto.fassung', FASSUNG);\n", '').replace('if (window.TUTTO) window.TUTTO.laeuft = true;\n', ''));
   aendere('sw.js', (s) => s.replace(/ {2}if \(!texte\.every[^\n]*\n/, '').replace('event.respondWith(istApp ? dieSeite().then((hit) => hit || vomNetz()) : vomNetz());', 'event.respondWith(vomNetz());'));
 }
 
@@ -152,6 +152,40 @@ async function oeffne(h, bis) {
   server = null;
   const e = await oeffne(h, nochSpaeter);
   gleich('B: ohne Netz geht die neue Fassung auf', [e.gesehen, e.fehler], [[nochSpaeter], []]);
+  await h.ctx.close();
+}
+
+// ---------- C: eine Fassung, die nicht anläuft, und mehrere Fassungen an einem Tag ----------
+{
+  // Ohne Haltbarkeit: Dann nimmt der Zwischenspeicher des Browsers nichts ab. Ein Worker, der viele Antworten holt,
+  // ohne sie gleich zu lesen, blockiert hier seine sechs Verbindungen und richtet sich nie ein (bis t6).
+  server = await starte(PORT, 0, ort);
+  liefere(jetzt);
+  const h = await handy(browser, { test: TEST });
+  await h.seite.goto(URL_APP);
+  check('C: der Worker richtet sich auch ein, wenn der Browser nichts zwischenspeichern darf', await laeuftVollstaendig(h.seite, jetzt));
+  await h.seite.close();
+  liefere(spaeter);
+  aendere('js/app.js', (s) => `throw new Error('probe: läuft nicht an');\n${s}`);
+  const k = await h.ctx.newPage();
+  await k.goto(URL_APP);
+  await laeuftVollstaendig(k, spaeter);
+  await k.reload();
+  await k.waitForTimeout(600);
+  gleich(`C: Ausgangslage – ${spaeter} läuft nicht an`, await k.evaluate(() => [window.TUTTO.fassung, window.TUTTO.laeuft]), [spaeter, false]);
+  await k.close();
+  liefere(nochSpaeter);
+  const d = await oeffne(h, nochSpaeter);
+  gleich('C: die nächste kommt trotzdem beim ersten Öffnen', [d.gesehen, d.fehler.filter((x) => !/läuft nicht an/.test(x))], [[nochSpaeter], []]);
+  // Die App bleibt offen, und es kommen noch zwei Fassungen – beide von selbst.
+  await laeuftVollstaendig(d.seite, nochSpaeter);
+  for (const n of [3, 4]) {
+    const f = `t${Number(jetzt.slice(1)) + n}`;
+    liefere(f);
+    await d.seite.evaluate(() => navigator.serviceWorker.getRegistration().then((r) => r.update())).catch(() => {});
+    const da = await d.seite.waitForFunction((x) => document.getElementById('fassung')?.textContent === `Fassung ${x}.` && window.TUTTO.laeuft, f, { timeout: 20000 }).then(() => true, () => false);
+    check(`C: ${f} kommt in der offenen App von selbst`, da && await laeuftVollstaendig(d.seite, f), await fassungHier(d.seite).catch(() => '?'));
+  }
   await h.ctx.close();
 }
 

@@ -525,8 +525,16 @@ mit frischen Browsern merkt so etwas nicht. Behoben in t6 auf beiden Seiten: Der
 aus einem Guss, und für Geräte, die noch einen Worker bis t5 haben, sieht index.html ganz oben nach. Liegt dort noch
 der Vorrat einer älteren Fassung, zeigt sie deren Seite, bis der neue Worker übernimmt.
 
+**Nachgezogen in t7** (30.12.2026): Beim Übertragen auf Meine Apps, Workout, Mahlzeit, Schilddrüse, Boxenstopp,
+Freizeit und Body Check (Tobi: „Jo“ auf den Vorschlag) kamen vier Absicherungen dazu, die t6 noch fehlten. Läuft eine
+Fassung gar nicht an, lädt die Seite von selbst neu, sobald die nächste da ist. Antwortet der Speicher des Browsers
+nicht, startet die App nach zwei Sekunden trotzdem. Neu geladen wird einmal je Fassung statt einmal je Sitzung – die
+installierte App bleibt tagelang dieselbe Sitzung. Und der Worker liest jede Datei gleich ganz, sonst richtet er sich
+bei einem Server ohne Haltbarkeit über HTTP/1.1 nie ein (GitHub Pages ist nicht so einer).
+
 Geprüft in `tests/test-offline.mjs` (Server wirklich abgeschaltet) und `tests/test-update.mjs` (Updates mit echtem
-Service Worker: von einer Fassung bis t5, auf die nächste, halb ausgeliefert, weggeräumter Vorrat, ohne Netz).
+Service Worker: von einer Fassung bis t5, auf die nächste, halb ausgeliefert, weggeräumter Vorrat, ohne Netz, eine
+Fassung, die nicht anläuft, zwei Fassungen in der offenen App).
 
 ## Tests
 

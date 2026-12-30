@@ -22,7 +22,7 @@
  * Updates selbst spielt tests/test-update.mjs durch).
  */
 
-const VERSION = 't6';
+const VERSION = 't7';
 const CACHE = `tutto-${VERSION}`;
 
 const SHELL = [
@@ -61,18 +61,23 @@ const frisch = (eingabe) => fetch(new Request(eingabe, { cache: 'reload' }));
  * Erst alles holen und ansehen, dann erst in den Vorrat legen – so gibt es nie einen halben, und keinen aus zwei
  * Auslieferungen gemischten: Seite und Code müssen die Fassung dieses Workers tragen. Passt etwas nicht, bleibt
  * der alte Worker mit seinem Vorrat; der Browser versucht es beim nächsten Öffnen wieder.
+ *
+ * Jede Datei wird gleich ganz gelesen (t7): Eine ungelesene Antwort hält ihre Verbindung fest, und über HTTP/1.1
+ * hat der Browser nur sechs je Server – dann wartete das Einrichten auf sich selbst.
  */
 async function fuellen() {
-  const antworten = await Promise.all(SHELL.map(async (url) => {
+  const dateien = await Promise.all(SHELL.map(async (url) => {
     const res = await frisch(url);
     if (!res || !res.ok) throw new Error(`${url}: ${res ? res.status : 'keine Antwort'}`);
-    return res;
+    return { url, art: res.headers.get('content-type') || '', inhalt: await res.arrayBuffer() };
   }));
-  const texte = await Promise.all(['./', './index.html', './js/app.js'].map((url) => antworten[SHELL.indexOf(url)].clone().text()));
+  const texte = ['./', './index.html', './js/app.js'].map((url) => new TextDecoder().decode(dateien[SHELL.indexOf(url)].inhalt));
   if (!texte.every((t) => t.includes(`'${VERSION}'`))) throw new Error('zwei Fassungen gemischt');
   const schonDa = await caches.has(CACHE);
   const cache = await caches.open(CACHE);
-  try { await Promise.all(antworten.map((res, i) => cache.put(SHELL[i], res))); } catch (e) {
+  try {
+    await Promise.all(dateien.map((d) => cache.put(d.url, new Response(d.inhalt, { headers: { 'content-type': d.art } }))));
+  } catch (e) {
     if (!schonDa) await caches.delete(CACHE);
     throw e;
   }

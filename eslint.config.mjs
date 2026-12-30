@@ -19,7 +19,7 @@ export default [
       // Browser und Service Worker – von Hand, damit sichtbar bleibt, was die App wirklich anfasst.
       globals: {
         ...gemeinsam, window: 'readonly', document: 'readonly', navigator: 'readonly', location: 'readonly', history: 'readonly',
-        localStorage: 'readonly', sessionStorage: 'readonly', Request: 'readonly', Response: 'readonly', caches: 'readonly', atob: 'readonly', self: 'readonly',
+        localStorage: 'readonly', sessionStorage: 'readonly', Request: 'readonly', Response: 'readonly', TextDecoder: 'readonly', caches: 'readonly', atob: 'readonly', self: 'readonly',
         requestAnimationFrame: 'readonly', cancelAnimationFrame: 'readonly',
       },
     },

@@ -8,22 +8,28 @@
    andere aber aus seinem Vorrat: Beim ersten Öffnen nach einem Update lief die neue Seite mit dem alten Code. Liegt
    noch der Vorrat einer älteren Fassung da, zeigt diese Stelle deshalb die Seite, die zu ihm gehört. Der neue Worker
    lädt inzwischen, übernimmt, und dann lädt sich die App einmal neu. Die Fassung hier zählt mit sw.js mit. */
-var TUTTO = { fassung: 't6', los: true };
+var TUTTO = { fassung: 't7', los: true, laeuft: false };
 (function (sw) {
-  var bekannt = false, html = document.documentElement;
+  if (!sw || !sw.controller || !window.caches) return;
+  var html = document.documentElement, bekannt = false, getauscht = false, zuSpaet = false;
+  // Steht noch die alte Seite da, oder ist die App gar nicht angelaufen: neu laden, sobald ein neuer Worker übernimmt.
+  // Läuft sie, entscheidet sie selbst (js/app.js).
+  sw.addEventListener('controllerchange', function () { if (getauscht || !TUTTO.laeuft) location.reload(); });
   try { bekannt = localStorage.getItem('tutto.fassung') === JSON.stringify(TUTTO.fassung); } catch (e) { /* dann eben nachsehen */ }
-  if (bekannt || !sw || !sw.controller || !window.caches) return;
+  if (bekannt) return;
   html.style.visibility = 'hidden';
-  TUTTO.los = caches.keys().then(function (namen) {
+  var nachsehen = caches.keys().then(function (namen) {
     var alt = namen.filter(function (n) { return /^tutto-t\d+$/.test(n) && Number(n.slice(7)) < Number(TUTTO.fassung.slice(1)); }).pop();
-    if (!alt) return true;
-    return caches.open(alt).then(function (c) { return c.match('./index.html'); }).then(function (r) { return r ? r.text() : ''; }).then(function (seite) {
-      if (!seite) return true;
-      sw.addEventListener('controllerchange', function () { location.reload(); });
-      document.open(); document.write(seite); document.close();
-      return false;
-    });
-  }).catch(function () { return true; }).then(function (ja) { html.style.visibility = ''; return ja; });
+    return alt && caches.open(alt).then(function (c) { return c.match('./index.html'); }).then(function (r) { return r && r.text(); });
+  }).then(function (seite) {
+    if (!seite || zuSpaet) return true;
+    getauscht = true;
+    document.open(); document.write(seite); document.close();
+    return false;
+  }).catch(function () { return true; });
+  // Antwortet der Speicher des Browsers nicht, geht es nach zwei Sekunden trotzdem los.
+  var uhr = new Promise(function (ok) { setTimeout(function () { zuSpaet = !getauscht; ok(zuSpaet); }, 2000); });
+  TUTTO.los = Promise.race([nachsehen, uhr]).then(function (ja) { html.style.visibility = ''; return ja; });
 })(navigator.serviceWorker);
 </script>
 <meta name="theme-color" content="#eef1f5" media="(prefers-color-scheme: light)">

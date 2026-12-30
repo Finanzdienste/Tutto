@@ -25,7 +25,7 @@ import { ABLAUF } from './tutorial.js';
 import { melden } from './melden.js';
 
 /** Dieselbe Fassung steht als VERSION in sw.js und ganz oben in index.html (tests/test-app.mjs vergleicht alle drei). */
-export const FASSUNG = 't6';
+export const FASSUNG = 't7';
 
 const speicher = {
   lies(key) { try { const t = localStorage.getItem(key); return t ? JSON.parse(t) : null; } catch { return null; } },
@@ -870,7 +870,9 @@ $('tobi-nein').addEventListener('click', () => {
 });
 
 // Offline-Betrieb, nur über http(s). Nach einer neuen Fassung einmal neu laden – aber nur, wenn vorher schon der
-// eigene Worker die Seite hatte (beim allerersten Besuch gibt es noch keinen, ein Neuladen brächte nichts).
+// eigene Worker die Seite hatte (beim allerersten Besuch gibt es noch keinen, ein Neuladen brächte nichts). Einmal je
+// Fassung, nicht je Sitzung (bis t6): Die installierte App bleibt tagelang dieselbe Sitzung, und jede weitere Fassung
+// kam dann erst beim übernächsten Öffnen.
 // Die App kommt danach dort wieder an, wo man war (tutto.ort).
 function neueFassungHolen() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistration().then((r) => r && r.update()).catch(() => {});
@@ -881,8 +883,9 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !(TE
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!hatteWorker) return;
     try {
-      if (sessionStorage.getItem('tutto.neugeladen')) return;
-      sessionStorage.setItem('tutto.neugeladen', '1');
+      const schon = (sessionStorage.getItem('tutto.neugeladen') || '').split(',').filter(Boolean);
+      if (schon.includes(FASSUNG)) return;
+      sessionStorage.setItem('tutto.neugeladen', [...schon, FASSUNG].join());
     } catch { return; }
     location.reload();
   });
@@ -907,3 +910,6 @@ if (!einladungAusAdresse()) {
   if (ort === 'tisch' && t && t.code && ich.name) anTisch(t.code, false);
   else if (ort === 'training') starteTraining(false);
 }
+
+// Bis hierher gekommen: Diese Fassung läuft. Ab jetzt entscheidet die App selbst, wann sie neu lädt (index.html).
+if (window.TUTTO) window.TUTTO.laeuft = true;
