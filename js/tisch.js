@@ -2,9 +2,12 @@
  * Der Tisch: wer an welchem Platz sitzt, in welcher Phase der Tisch ist, und jede Änderung daran.
  *
  * Der Stand ist reines JSON:
- *   { f, phase: 'lobby' | 'spiel' | 'ende', plaetze: [{id, name, art, chef?, auto?, weg?, siege?}],
+ *   { f, phase: 'lobby' | 'spiel' | 'ende', plaetze: [{id, name, art, chef?, auto?, weg?, siege?, stufe?}],
  *     spiel: Zustand aus js/spiel.js oder null, partie }
  * Die Reihenfolge der Plätze ist die Sitzordnung; das Spiel kennt nur ihre Nummern.
+ * stufe steht nur an Bots: 'leicht' | 'mittel' | 'schwer' (seit t4). Fehlt sie – ein Tisch aus einer älteren
+ * Fassung – oder würfelt ein Bot für einen Menschen, gilt 'schwer': So haben Bots bis t3 immer gespielt.
+ * Ältere Fassungen tragen das Feld mit (tu kopiert den ganzen Stand), würfeln für einen Bot aber wie bisher.
  *
  * tu(stand, aktion, kontext) ist die einzige Stelle, an der sich ein Tisch ändert – beim Training auf dem
  * Handy, beim Online-Tisch auf dem Handy dessen, der gerade etwas tut (js/sitzung.js schickt das Ergebnis
@@ -17,6 +20,12 @@ export const FORMAT = 1;
 export const NAME_MAX = 14;
 /** Bots heißen so, dass sie niemand für ein Familienmitglied hält. */
 export const BOT_NAMEN = ['Blechi', 'Schraube', 'Funke', 'Zahnrad', 'Robo'];
+/** Wie gut ein Bot spielt (js/bot.js). Neue Bots kommen als „Mittel“ an den Tisch. */
+export const BOT_STUFEN = ['leicht', 'mittel', 'schwer'];
+export const STUFE_NEU = 'mittel';
+export const STUFEN_NAME = { leicht: 'Leicht', mittel: 'Mittel', schwer: 'Schwer' };
+/** Die Stufe, mit der für diesen Platz gewürfelt wird. */
+export const stufeVon = (p) => (p && p.art === 'bot' && !p.auto && BOT_STUFEN.includes(p.stufe) ? p.stufe : 'schwer');
 
 export class Regelfehler extends Error {}
 const nein = (satz) => { throw new Regelfehler(satz); };
@@ -52,9 +61,16 @@ export function neuerTisch(ich) {
   return { f: FORMAT, phase: 'lobby', plaetze: [{ id: ich.id, name, art: 'mensch', chef: true }], spiel: null, partie: 0 };
 }
 
-/** Der Tisch fürs Training: du und ein Bot, die Karte wird jedes Mal aus allen 56 gezogen. */
-export function trainingsTisch(ich, starter) {
-  const stand = { f: FORMAT, phase: 'spiel', plaetze: [{ id: ich.id, name: 'Du', art: 'mensch', chef: true }, { id: 'b1', name: 'Bot', art: 'bot' }], spiel: neuesSpiel(2, starter, false), partie: 1 };
+/**
+ * Der Tisch fürs Spiel allein: du und ein bis drei Bots der Stufe stufe. Die Karte wird jedes Mal aus allen
+ * 56 gezogen (so rechnet der Solver, README „Der Solver“). Ein Bot allein heißt einfach „Bot“.
+ */
+export function trainingsTisch(ich, starter, stufe = 'schwer', bots = 1) {
+  const n = Math.min(3, Math.max(1, Math.trunc(bots) || 1));
+  const st = BOT_STUFEN.includes(stufe) ? stufe : 'schwer';
+  const plaetze = [{ id: ich.id, name: 'Du', art: 'mensch', chef: true }];
+  for (let i = 0; i < n; i++) plaetze.push({ id: `b${i + 1}`, name: n === 1 ? 'Bot' : BOT_NAMEN[i], art: 'bot', stufe: st });
+  const stand = { f: FORMAT, phase: 'spiel', plaetze, spiel: neuesSpiel(n + 1, Math.min(starter, n), false), partie: 1 };
   return { stand, bilder: [startBild(stand.spiel)] };
 }
 
@@ -126,7 +142,16 @@ export function tu(alt, a, kontext) {
       const name = BOT_NAMEN.find((n) => !stand.plaetze.some((p) => p.name === n)) || 'Bot';
       let nr = 1;
       while (stand.plaetze.some((p) => p.id === `b${nr}`)) nr++;
-      stand.plaetze.push({ id: `b${nr}`, name, art: 'bot' });
+      stand.plaetze.push({ id: `b${nr}`, name, art: 'bot', stufe: BOT_STUFEN.includes(a.stufe) ? a.stufe : STUFE_NEU });
+      break;
+    }
+    case 'stufe': {
+      if (!sitzt || !bin.chef) nein('Wie stark ein Bot spielt, stellt der Gastgeber ein.');
+      if (stand.phase !== 'lobby') nein('Das geht nur vor der Partie.');
+      const p = stand.plaetze[a.platz];
+      if (!p || p.art !== 'bot') nein('An diesem Platz sitzt kein Bot.');
+      if (!BOT_STUFEN.includes(a.stufe)) nein('Diese Stufe gibt es nicht.');
+      p.stufe = a.stufe;
       break;
     }
     case 'entfernen': {
@@ -189,7 +214,8 @@ export function tu(alt, a, kontext) {
     case 'botzug': {
       if (!laeuft || !istAutomatisch(stand.plaetze[s.dran])) nein('Gerade ist kein Bot dran.');
       // Mitten im Zug übernommen (jemand ist weg): Der Bot spielt von dort weiter.
-      const r = s.zug.phase === 'karte' ? kontext.bot.zug(s, bilder, kontext.vorgabe) : spieleWeiter(s, bilder, kontext);
+      const stufe = stufeVon(stand.plaetze[s.dran]);
+      const r = s.zug.phase === 'karte' ? kontext.bot.zug(s, bilder, kontext.vorgabe, stufe) : spieleWeiter(s, bilder, kontext, stufe);
       if (!r.ok) nein(r.grund);
       nachDemZug(stand);
       break;
@@ -214,6 +240,7 @@ export function tu(alt, a, kontext) {
       if (!p || p.art !== 'bot') nein('Diesen Platz kann man nicht übernehmen.');
       const name = saubererName(a.name) || nein('Bitte gib einen Namen ein.');
       p.id = ich; p.art = 'mensch'; p.name = freierName(stand, name, ich);
+      delete p.stufe;
       gibChefWeiter(stand);
       break;
     }
@@ -223,11 +250,11 @@ export function tu(alt, a, kontext) {
 }
 
 /** Ein Bot spielt einen angefangenen Zug zu Ende (der Mensch ist mitten im Zug verschwunden). */
-function spieleWeiter(s, bilder, kontext) {
+function spieleWeiter(s, bilder, kontext, stufe) {
   const platz = s.dran, nr = s.zugNr;
   let r = { ok: true };
   while (r.ok && !s.ende && s.dran === platz && s.zugNr === nr && s.zug.phase === 'wahl') {
-    const w = kontext.bot.wahl(s);
+    const w = kontext.bot.wahl(s, stufe);
     r = entscheide(s, w.positionen, w.aktion, bilder, kontext.vorgabe);
   }
   return r;

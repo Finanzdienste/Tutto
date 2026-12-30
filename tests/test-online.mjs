@@ -4,7 +4,7 @@
  * der nächsten Partie und dem Verlassen.
  */
 import { check, gleich, fertig } from './pruefen.mjs';
-import { starteBrowser, starteServer, handy, APP_URL, text } from './browser.mjs';
+import { starteBrowser, starteServer, handy, APP_URL, text, einladungsLink } from './browser.mjs';
 import { neueDatenbank } from './datenbank.mjs';
 
 const D = await neueDatenbank();
@@ -58,9 +58,7 @@ await T.click('#tisch-neu');
 await inLobby(T);
 gleich('Lobby: Tobi sitzt allein am Tisch', await plaetze(T), ['Tobi']);
 check('Lobby des Gastgebers: Titel, Start noch zu, Bot-Knopf da', (await text(T, '#lobby-titel')) === 'Dein Tisch' && await T.locator('#lobby-start').isDisabled() && await T.locator('#lobby-bot').isVisible() && /Zu zweit/.test(await text(T, '#lobby-hinweis')));
-await T.click('#lobby-einladen');
-await T.waitForSelector('#lobby-link:not([hidden])');
-const link = await text(T, '#lobby-link');
+const link = await einladungsLink(T);
 check('Einladung: Adresse der App mit dem Code hinter dem #', /^http:\/\/127\.0\.0\.1:\d+\/#tisch=[a-z2-9]{4}-[a-z2-9]{4}-[a-z2-9]{4}$/.test(link), link);
 
 // ---------- Kim kommt über den Link und hat noch keinen Namen ----------
@@ -73,7 +71,7 @@ await K.click('#start-zurueck-knopf');
 await inLobby(K);
 await bis('Kim am Tisch', async () => (await plaetze(T)).length === 2);
 gleich('Kim sitzt mit am Tisch', await plaetze(K), ['Tobi', 'Kim']);
-check('Lobby des Gasts: kein Start, kein Bot-Knopf, wartet auf Tobi', (await text(K, '#lobby-titel')) === 'Tisch von Tobi' && !(await K.locator('#lobby-start').isVisible()) && !(await K.locator('#lobby-bot').isVisible()) && /Tobi startet/.test(await text(K, '#lobby-hinweis')) && (await K.locator('#lobby-plaetze [data-was="entfernen"]').count()) === 0);
+check('Lobby des Gasts: kein Start, kein Bot-Knopf, wartet auf Tobi', (await text(K, '#lobby-titel')) === 'Tisch von Tobi' && !(await K.locator('#lobby-start').isVisible()) && !(await K.locator('#lobby-bot').isVisible()) && /Tobi startet/.test(await text(K, '#lobby-hinweis')) && (await K.locator('#lobby-plaetze [data-was="entfernen"], #lobby-plaetze [data-was="stufe"]').count()) === 0 && await K.locator('#lobby-einladen').isVisible());
 
 // ---------- Jo tippt die Einladung ein und heißt erst einmal wie Kim ----------
 await J.goto(APP_URL);
@@ -93,9 +91,18 @@ await J.click('#lobby-beitreten-form button');
 check('umbenennen kommt bei allen an', await bis('Jo umbenannt', async () => (await plaetze(K))[2] === 'Jo' && (await plaetze(T))[2] === 'Jo'));
 
 // ---------- Bots ----------
+const sagtBot = async (seite) => (await seite.locator('#lobby-plaetze li small').allInnerTexts()).find((t) => /Bot/.test(t)) || '';
 await T.click('#lobby-bot');
 await bis('Bot da', async () => (await plaetze(K)).length === 4);
-await T.locator('#lobby-plaetze [data-was="entfernen"]').last().click();
+gleich('ein neuer Bot spielt mittel – das sehen alle', [await sagtBot(T), await sagtBot(K)], ['Bot, spielt mittel', 'Bot, spielt mittel']);
+check('ändern kann das nur der Gastgeber', (await T.locator('#lobby-plaetze [data-was="stufe"]').count()) === 1 && (await K.locator('#lobby-plaetze [data-was="stufe"]').count()) === 0);
+await T.click('#lobby-plaetze [data-was="stufe"]');
+check('das Blatt des Bots: sein Name, drei Stufen, Mittel ist gewählt', (await text(T, '#stufe-h')) === 'Blechi' && (await T.locator('#stufe-stufen [role="radio"]').count()) === 3 && (await T.locator('#stufe-stufen [aria-checked="true"]').getAttribute('data-stufe')) === 'mittel');
+await T.click('#stufe-stufen [data-stufe="leicht"]');
+await bis('die neue Stufe kommt bei allen an', async () => (await Promise.all([T, K, J].map(sagtBot))).every((t) => t === 'Bot, spielt leicht'));
+check('ein Tipp ändert die Stufe und schließt das Blatt', !(await T.locator('#schleier').isVisible()));
+await T.click('#lobby-plaetze [data-was="stufe"]');
+await T.click('#stufe-entfernen');
 await bis('Bot weg', async () => (await plaetze(K)).length === 3);
 await T.click('#lobby-bot');
 await bis('Bot wieder da', async () => (await Promise.all([T, K, J].map(plaetze))).every((p) => p.length === 4));
@@ -170,7 +177,9 @@ await T.click('#ende-neu');
 await bis('neue Partie bei allen', async () => (await Promise.all([T, K, J, L].map(tafel))).every((t) => t.every((x) => x.endsWith(':0'))) && !(await K.locator('#schleier').isVisible()));
 check('nochmal: alle bei 0, das Ergebnis ist zu', /Runde 1/.test(await text(L, '#ansage')));
 await T.click('#menue-knopf');
-check('Menü am Tisch: Plätze, Einladung, Verlassen – keine Bilanz', await T.locator('#menue-spieler').isVisible() && (await T.locator('#menue-plaetze li').count()) === 4 && await T.locator('#menue-verlassen').isVisible() && !(await T.locator('#menue-bilanz').isVisible()) && !(await T.locator('#neu-knopf').isVisible()) && !(await T.locator('#tempo-sofort').isVisible()));
+check('Menü am Tisch: Plätze, Freunde einladen, Verlassen – keine Bilanz, nichts von Bots allein', await T.locator('#menue-einladen').isVisible() && !(await T.locator('#menue-bots').isVisible()) && !(await T.locator('#menue-gegner').isVisible()) && await T.locator('#menue-spieler').isVisible() && (await T.locator('#menue-plaetze li').count()) === 4 && await T.locator('#menue-verlassen').isVisible() && !(await T.locator('#menue-bilanz').isVisible()) && !(await T.locator('#neu-knopf').isVisible()) && !(await T.locator('#tempo-sofort').isVisible()));
+gleich('mitten in der Partie einladen: derselbe Link wie aus der Lobby', await einladungsLink(T, '#menue-einladen'), link);
+await T.click('#menue-knopf');
 await T.click('#menue-lobby');
 check('Partie beenden fragt nach', await T.locator('#lobby-frage').isVisible());
 await T.click('#lobby-ja');

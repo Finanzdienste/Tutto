@@ -71,9 +71,10 @@ offline funktionieren.“ Das gilt für jede Änderung und jede neue Funktion:
   Workers nicht ab).
 
 ## Das Projekt
-Tutto ist eine PWA für Tobi und seine Familie: das Würfel- und Kartenspiel Tutto, jeder am eigenen Handy
-(Online-Tisch über Supabase, zwei bis sechs Plätze, freie Plätze spielen Bots), dazu ein Training gegen den Bot.
-Nur auf Tobis eigenen Geräten bewertet dabei ein Coach jede Entscheidung mit einem Solver. Live unter
+Tutto ist eine PWA für Tobi, seine Familie und Freunde: das Würfel- und Kartenspiel Tutto, jeder am eigenen Handy
+(Online-Tisch über Supabase, zwei bis sechs Plätze, freie Plätze spielen Bots), oder allein gegen ein bis drei Bots
+(drei Stufen; im Code „Training“), dazu ein Tutorial. Nur auf Tobis eigenen Geräten bewertet gegen einen Bot ein
+Coach jede Entscheidung mit einem Solver. Live unter
 https://finanzdienste.github.io/Tutto/ – GitHub Pages baut von `main`. Vanilla-ES-Module ohne Build.
 Inoffizielle Umsetzung, eigene Gestaltung; das Spiel ist von Abacusspiele. Regeln, Online-Tisch, Solver und
 Aufbau stehen ausführlich in README.md: vor größeren Änderungen den passenden Abschnitt lesen.
@@ -96,6 +97,7 @@ Aufbau stehen ausführlich in README.md: vor größeren Änderungen den passende
   Passt der vorinstallierte Browser einer Cloud-Sitzung nicht dazu („Executable doesn't exist …“): alle Tests
   mit `TUTTO_CHROMIUM=/opt/pw-browsers/chromium` starten.
 - Der Solver gegen die Tabelle, ein paar Minuten: `node werkzeug/partien.mjs 3000` (README „Der Solver“).
+- Wie stark die Stufen der Bots sind, eine Viertelstunde: `node werkzeug/stufen.mjs 2500` (README „Bots“).
 
 ## Regeln für Änderungen
 - Nach jeder Änderung an einer Datei aus `SHELL` (sw.js): `VERSION` in `sw.js` und `FASSUNG` in `js/app.js`
@@ -113,10 +115,22 @@ Aufbau stehen ausführlich in README.md: vor größeren Änderungen den passende
 - Der Stand eines Online-Tischs (`js/tisch.js`, Feld `f` = FORMAT) wandert zwischen Handys mit verschiedenen
   Fassungen der App. Neue Felder so, dass alte Fassungen sie mittragen; was alte Fassungen nicht verstehen
   können, braucht ein höheres FORMAT (dann sagt die alte App „neu laden“ und fasst den Tisch nicht an).
+- Bots (README „Bots“): Leicht und Mittel zocken, sie machen keinen Unsinn. Wer `ZOCKEN` in `js/bot.js` ändert, misst
+  neu und trägt die Zahlen ins README ein. Ein Bot ohne `stufe` und einer, der für einen Menschen einspringt, spielen
+  schwer.
+- Tutorial (README „Tutorial“): Karten, Würfe und Texte stehen in `js/tutorial.js`. `tests/test-tutorial.mjs` rechnet
+  jede Zahl in den Texten nach; ein Text hat bei 360 Pixeln höchstens drei Zeilen. Ändert sich ein Knopf oder ein
+  Handgriff am Spieltisch, passt vielleicht ein Schritt nicht mehr.
+- Einladen (README „Freunde einladen“): Zu WhatsApp geht nur der Link `wa.me/?text=…`; keine Kontakte, keine Nummern.
+  In dem Text steht nie mehr als die Adresse der App oder der Link an den Tisch.
 - Was vom Tisch kommt, ist fremde Eingabe: Namen nur als Text (`textContent`), Würfel nur über `wuerfelSVG`
   (begrenzt auf 1 bis 6), Karten nur über die bekannten Kennungen. `tests/test-app.mjs` prüft das grob.
-- Gestaltung „Spieltisch“ (Kommentar oben in css/tutto.css): Farben nur als Variablen, in beiden Blöcken (hell
-  und dunkel). Eigene Zeichnungen für Würfel und Karten – keine Bilder, Logos oder Texte des Originalspiels.
+- Gestaltung „Spieltisch“ (Kommentar oben in css/tutto.css, README „Gestaltung“; Tobi, 30.12.2026: „alles soll so
+  richtig smooth und gut durchdesigned sein“): Was man anfasst, hat unten eine Kante; laut ist nur der Filz; Gold
+  heißt „ausgewählt“ oder „hier weiter“. Farben nur als Variablen, in beiden Blöcken (hell und dunkel). Eigene
+  Zeichnungen für Würfel und Karten – keine Bilder, Logos oder Texte des Originalspiels.
+- Bewegung antwortet auf etwas, hält nichts auf und schluckt keinen Tipp; alles davon hängt an `ruhig()` (js/dom.js)
+  oder ist reines CSS. In den Tests ist sie aus – neue Bewegung also einmal ohne `__TUTTO_TEST` ansehen.
 - Der Coach nur bei Tobi (Tobi, 30.12.2026: „Lass den Coach nur bei mir einbauen, nicht bei den anderen“;
   README „Training und Coach“): Tobis Gerät ist eines, auf dem `apps.pass.v1` liegt (er ist in „Meine Apps“
   angemeldet; `beiTobi()` in `js/app.js` – nur nachsehen, ob es da ist, den Wert nie lesen). Alles, was den

@@ -20,6 +20,7 @@ export default [
       globals: {
         ...gemeinsam, window: 'readonly', document: 'readonly', navigator: 'readonly', location: 'readonly', history: 'readonly',
         localStorage: 'readonly', sessionStorage: 'readonly', Request: 'readonly', Response: 'readonly', caches: 'readonly', atob: 'readonly', self: 'readonly',
+        requestAnimationFrame: 'readonly', cancelAnimationFrame: 'readonly',
       },
     },
   },

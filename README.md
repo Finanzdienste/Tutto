@@ -1,7 +1,8 @@
 # Tutto
 
-Das Würfel- und Kartenspiel Tutto als App fürs Handy: zusammen spielen, jeder am eigenen Gerät, und ein
-Training gegen den Bot. Auf Tobis eigenen Geräten rechnet dabei ein Coach jede Entscheidung nach.
+Das Würfel- und Kartenspiel Tutto als App fürs Handy: zusammen spielen, jeder am eigenen Gerät, oder allein
+gegen Bots in drei Stufen. Wer es nicht kennt, spielt die erste Runde als Tutorial. Auf Tobis eigenen Geräten
+rechnet ein Coach jede Entscheidung nach.
 
 **Live:** https://finanzdienste.github.io/Tutto/ (GitHub Pages von `main`)
 
@@ -41,15 +42,29 @@ Detail unter meine Apps sehen können“. Daraus wurde Fassung t3: Den Coach gib
 Geräten (siehe „Training und Coach“), und Tutto meldet an seine Übersicht „Meine Apps“ – mit Namen nur von
 denen, die in der App „Okay“ gesagt haben (siehe „Was Tobi von der Nutzung sieht“).
 
+Und abends: „Lass mal in die app noch ne Knopf einbauen "Einen Freund einladen" oder so mit dem sie ihre Freunde
+per WhatsApp einladen können. Und man soll natürlich auch gegen bots auf verschiedener schwierigkeitsstufe usw
+spielen können. Und es soll natürlich ein tutorial geben und alles soll so richtig smooth und gut durchdesigned
+sein und so“. Daraus wurde Fassung t4:
+
+| Tobi | Was daraus wurde | Mehr |
+|---|---|---|
+| „Einen Freund einladen“, per WhatsApp | **Freunde einladen** auf der Startseite (schickt die App), in der Lobby und im Menü am Tisch (schickt den Link an diesen Tisch) | „Freunde einladen“ |
+| „gegen bots auf verschiedener schwierigkeitsstufe usw“ | drei Stufen, allein gegen ein bis drei Bots, und am Tisch je Bot einstellbar | „Bots“ |
+| „ein tutorial“ | die erste Runde geführt, am echten Spieltisch; auch beim Warten in der Lobby | „Tutorial“ |
+| „richtig smooth und gut durchdesigned“ | Gestaltung und Bewegung einmal ganz neu | „Gestaltung“ |
+
 ## So spielt die Familie
 
 1. Tobi öffnet die App, trägt seinen Namen ein und tippt **Tisch aufmachen**.
-2. **Einladen** öffnet das Teilen-Menü des Handys: Der Link geht zum Beispiel in die Familiengruppe.
+2. **Freunde einladen** schickt den Link per WhatsApp, zum Beispiel in die Familiengruppe.
 3. Wer den Link antippt, landet in der App, gibt einmal seinen Namen ein und sitzt am Tisch. Der Name wird auf
    dem Handy gemerkt: Bei der nächsten Einladung geht es ohne Frage direkt an den Tisch.
+   Wer Tutto nicht kennt, tippt beim Warten **Zeig mir, wie es geht**: Das Tutorial läuft, und startet die
+   Partie, holt ihn die App zurück an den Tisch.
    Einmal fragt die App jeden außer Tobi: „Darf Tobi sehen, wie du spielst?“ – „Okay“ oder „Lieber nicht“,
    beides ist in Ordnung und lässt sich auf der Startseite unter „Was Tobi sieht“ ändern.
-4. Der Gastgeber setzt, wenn er will, Bots dazu und tippt **Spiel starten**.
+4. Der Gastgeber setzt, wenn er will, Bots dazu (**Ändern** stellt ihre Stufe ein) und tippt **Spiel starten**.
 5. Wer dran ist, tippt **Karte ziehen**, dann die Würfel, die zur Seite sollen, und entscheidet. Alle anderen
    sehen denselben Ablauf auf ihrem Handy.
 
@@ -90,9 +105,9 @@ So spielt die App. Wo die gedruckte Regel Spielraum lässt, steht die Entscheidu
   wieder unter 6.000 fällt.
 - **Stapel:** Am Online-Tisch wird ein echter Stapel leer gespielt und erst dann neu gemischt. Im Stand des
   Tischs steht nur, wie viele Karten jeder Art noch drin sind, nicht ihre Reihenfolge – niemand kann die
-  nächste Karte nachlesen. Im Training wird vor jeder Karte neu gemischt, weil nur so die Bewertung des Coachs
-  genau stimmt (sonst müsste man Karten zählen).
-- Wer anfängt: am Online-Tisch ausgelost, danach reihum der Nächste; im Training abwechselnd.
+  nächste Karte nachlesen. Allein gegen Bots wird vor jeder Karte neu gemischt, weil nur so die Bewertung des
+  Coachs genau stimmt (sonst müsste man Karten zählen).
+- Wer anfängt: am Online-Tisch ausgelost, danach reihum der Nächste; gegen Bots von Spiel zu Spiel reihum.
 
 Geprüft in `tests/test-spiel.mjs` (jede Karte, Plus/Minus und Ende mit mehreren Plätzen, Stapel).
 
@@ -103,19 +118,21 @@ Vanilla-ES-Module ohne Bauschritt, keine Abhängigkeiten zur Laufzeit.
 | Datei | Was sie tut |
 |---|---|
 | `index.html`, `css/tutto.css` | alle Ansichten (Startseite, Lobby, Spieltisch, Blätter), Gestaltung „Spieltisch“ |
-| `js/app.js` | Startseite, Lobby, Wechsel der Ansichten, Speicher des Handys, Service Worker; erkennt Tobis Geräte (`beiTobi`), stellt die Frage „Darf Tobi sehen, wie du spielst?“ |
-| `js/spieltisch.js` | zeigt eine Partie: spielt die „Bilder“ ab, nimmt die eigenen Züge an, im Training – auf Tobis Geräten – der Coach |
+| `js/app.js` | Startseite, Lobby, Wechsel der Ansichten, Einladen, Bots auswählen, Speicher des Handys, Service Worker; erkennt Tobis Geräte (`beiTobi`), stellt die Frage „Darf Tobi sehen, wie du spielst?“ |
+| `js/spieltisch.js` | zeigt eine Partie: spielt die „Bilder“ ab, nimmt die eigenen Züge an; führt durchs Tutorial; gegen einen Bot – auf Tobis Geräten – der Coach |
+| `js/tutorial.js` | das Tutorial als Daten: feste Karten und Würfe, die Schritte mit ihren Texten |
+| `js/dom.js` | kleine Helfer: Würfel zeichnen, Blätter auf und zu (auch mit der Zurück-Taste und durch Wegziehen), kurze Meldung, `ruhig()` = keine Bewegung |
 | `js/melden.js` | was an Tobis Übersicht „Meine Apps“ geht: Zahlen ohne Namen, und nach „Okay“ Zeitpunkte und Ereignisse mit Namen; merkt ohne Netz vor |
-| `js/sitzung.js` | ein Handy an einem Tisch: `TrainingSitzung` (lokal) und `OnlineSitzung` (Abgleich mit dem Server) |
+| `js/sitzung.js` | ein Handy an einem Tisch: `TrainingSitzung` (allein gegen Bots, lokal), `TutorialSitzung` (dasselbe mit festen Karten) und `OnlineSitzung` (Abgleich mit dem Server) |
 | `js/tisch.js` | der Tisch als JSON und jede Änderung daran (`tu`): Plätze, Bots, Start, Züge, Vertretung |
 | `js/spiel.js` | die Regeln für zwei bis sechs Plätze; jede Aktion liefert „Bilder“ |
-| `js/bot.js` | der Bot (für zwei Plätze exakt der Solver, sonst gegen den Stärksten gerechnet) |
+| `js/bot.js` | der Bot in drei Stufen (Schwer: für zwei Plätze exakt der Solver, sonst gegen den Stärksten gerechnet) |
 | `js/coach.js` | bewertet und begründet Entscheidungen |
 | `js/logik.js`, `js/daten.js` | Würfel, Wahrscheinlichkeiten, Zug-Rechnung; die Tabelle des Solvers |
 | `js/netz.js`, `js/config.js` | die drei Aufrufe zum Server, Codes und Einladungen; Adresse und öffentlicher Schlüssel |
-| `sw.js`, `manifest.webmanifest`, `bilder/` | Vorrat für den Betrieb ohne Netz; Installation, Kurzbefehl „Training“, Bilder für den Installieren-Dialog |
+| `sw.js`, `manifest.webmanifest`, `bilder/` | Vorrat für den Betrieb ohne Netz; Installation, Kurzbefehl „Gegen Bots“, Bilder für den Installieren-Dialog |
 | `supabase/tutto.sql` | Tabellen und Funktionen der Online-Tische, darunter der Abschnitt „Nutzung“ (was die App meldet) |
-| `werkzeug/` | Solver (`solver.c`), Tabelle bauen (`daten_bauen.py`), Vergleichspartien (`partien.mjs`), Symbole (`icons.mjs`), Bilder für den Installieren-Dialog (`bilder.mjs`) |
+| `werkzeug/` | Solver (`solver.c`), Tabelle bauen (`daten_bauen.py`), Vergleichspartien (`partien.mjs`), Stärke der Stufen messen (`stufen.mjs`), Symbole (`icons.mjs`), Bilder für den Installieren-Dialog (`bilder.mjs`) |
 | `tests/` | siehe „Tests“ |
 
 **Bilder.** Jede Aktion im Spiel hängt kleine Momentaufnahmen an eine Liste: Zug beginnt, Karte aufgedeckt,
@@ -124,10 +141,15 @@ Pausen, damit man folgen kann) und zeigen danach den Tisch „in Ruhe“. Deshal
 egal wie oft sein Handy gerade nachgesehen hat. Wer zu viel verpasst hat (mehr als 30 Bilder oder eine Lücke),
 springt direkt zum Stand.
 
-Auf dem Handy liegt (localStorage): `tutto.ich` (Kennung und Name), `tutto.tisch` (Code des letzten Tischs),
-`tutto.ort` (wohin die App nach dem Neuladen zurückgeht), `tutto.einst`, `tutto.training`, `tutto.coach`,
-`tutto.app` (ob die Startseite das Installieren noch anbietet), `tutto.melden` (die Antwort auf „Darf Tobi
-sehen, wie du spielst?“, eine eigene zufällige Kennung fürs Melden und was noch nicht hinausgegangen ist).
+**Training** heißt im Code (und im Speicher, in den Meldungen und in der Adresse `#training`), was in der App seit
+t4 „Gegen Bots“ heißt – umbenannt ist nur, was man liest, sonst passten alte Stände und Übersichten nicht mehr.
+
+Auf dem Handy liegt (localStorage): `tutto.ich` (Kennung und Name), `tutto.tisch` (Code des letzten Tischs; mit
+`offen` eine Einladung, die noch auf Netz wartet), `tutto.ort` (wohin die App nach dem Neuladen zurückgeht),
+`tutto.einst` (Tempo, Vibration, Stufe und Zahl der Bots), `tutto.training`, `tutto.coach`, `tutto.app` (ob die
+Startseite das Installieren noch anbietet), `tutto.tutorial` (`fertig` oder `weg`: durchgespielt oder abgewinkt),
+`tutto.da` (die App war schon einmal offen), `tutto.melden` (die Antwort auf „Darf Tobi sehen, wie du spielst?“,
+eine eigene zufällige Kennung fürs Melden und was noch nicht hinausgegangen ist).
 Nur gelesen, nie geschrieben: ob `apps.pass.v1` da ist – der Schlüssel gehört „Meine Apps“ und heißt hier
 „Tobis Gerät“ (siehe „Training und Coach“).
 
@@ -169,6 +191,32 @@ Text in die Seite, nie als HTML; Würfel und Karten aus dem Stand werden auf bek
 Supabase-Projekt `vjyohppohmvhhxgwouti` (dasselbe wie Freizeit, Boxenstopp, Meine Apps). Alles von Tutto heißt
 `tutto_…`. URL und öffentlicher Schlüssel stehen in `js/config.js` und dürfen öffentlich sein.
 
+## Freunde einladen
+
+Tobi, 30.12.2026: „Lass mal in die app noch ne Knopf einbauen "Einen Freund einladen" oder so mit dem sie ihre
+Freunde per WhatsApp einladen können.“ Bis t3 gab es nur in der Lobby einen Knopf, der das Teilen-Menü des
+Handys öffnete. Jetzt heißt er überall **Freunde einladen** und öffnet ein Blatt mit der fertigen Nachricht:
+
+- **Von der Startseite** geht die Adresse der App hinaus („Lust auf eine Runde Tutto? …“). Das Blatt sagt dazu:
+  Wer zusammen spielen will, macht danach einen Tisch auf und lädt von dort ein.
+- **Aus der Lobby und aus dem Menü am Tisch** geht der Link an diesen Tisch hinaus („Komm an meinen
+  Tutto-Tisch. …“). Einladen dürfen alle am Tisch, nicht nur der Gastgeber.
+- **Per WhatsApp schicken** öffnet `https://wa.me/?text=…`: WhatsApp zeigt die Kontakte zur Auswahl, der Text steht
+  schon da ([WhatsApp: Click to Chat](https://faq.whatsapp.com/5913398998672934)). Die App sieht dabei keine
+  Kontakte und keine Telefonnummern. **Anders teilen** nimmt das Teilen-Menü (nur, wo es das gibt), **Link
+  kopieren** geht immer, auch ohne Netz.
+
+Wer den Link antippt und noch keinen Namen hat, sieht genau eine Sache: „Du bist eingeladen“, das Feld für den
+Namen und **An den Tisch**. „Tisch aufmachen“ ist so lange weg – in t3 stand es direkt unter dem Namensfeld, und
+wer es nach dem Tippen erwischte, saß allein an einem neuen Tisch. „Nicht jetzt“ führt zur normalen Startseite.
+
+**Kein Netz, wenn der Link aufgeht:** Die Einladung geht nicht verloren. Sie steht auf der Startseite („Deine
+Einladung wartet“), und sobald der Server wieder antwortet, geht es von selbst an den Tisch – aber nur, solange
+man auf der Startseite ist und nichts anderes tut (kein Blatt offen, kein Spiel, kein Tippen).
+
+Geprüft in `tests/test-einladen.mjs` (was in WhatsApp ankäme, und dass ein Freund mit genau diesem Text am Tisch
+landet; Teilen-Menü, Kopieren, Vormerken ohne Netz). Nicht prüfbar ohne echtes Handy: WhatsApp selbst.
+
 ## Der Solver
 
 `werkzeug/solver.c` rechnet für zwei Spieler die Gewinnchance jedes Spielstands (0 bis 5.950 in 50er-Schritten,
@@ -202,23 +250,68 @@ Wie das geprüft ist:
 - Ganze Partien Bot gegen Bot mit dem Spiel dieser App: `node werkzeug/partien.mjs 3000` ergab am 30.12.2026
   47,97 % ± 0,91 für den Ersten (Tabelle 47,94 %), 14,9 Runden im Schnitt.
 
-**Mit mehr als zwei Plätzen** gibt es keine fertige Tabelle. Der Bot rechnet dann, als spielte er nur gegen
+**Mit mehr als zwei Plätzen** gibt es keine fertige Tabelle. Der Bot („Schwer“) rechnet dann, als spielte er nur gegen
 den Stärksten der anderen; schreibt er 6.000 auf oder ist es sein letzter Zug, zählt, wie wahrscheinlich
 keiner der Plätze nach ihm seinen Stand noch überholt. Für zwei Plätze kommt dabei exakt die Rechnung des
 Solvers heraus (`tests/test-bot.mjs` vergleicht Zahl für Zahl). Am Online-Tisch spielt er außerdem mit echtem
 Stapel, zählt aber keine Karten. Er ist dort also sehr gut, nicht beweisbar optimal.
 
+## Bots
+
+Tobi, 30.12.2026: „man soll natürlich auch gegen bots auf verschiedener schwierigkeitsstufe usw spielen können“.
+Bis t3 spielte jeder Bot so gut, wie es geht. Jetzt gibt es drei Stufen (`js/bot.js`):
+
+| Stufe | Wie er spielt | Gewinnt gegen Schwer |
+|---|---|---|
+| **Leicht** | zockt viel zu lange | 26,4 % ± 1,7 |
+| **Mittel** | zockt etwas zu lange | 37,9 % ± 1,9 |
+| **Schwer** | rechnet auf die Gewinnchance (siehe „Der Solver“) | 50 % |
+
+Gemessen am 30.12.2026 mit je 2.500 Partien zu zweit, wer anfängt, wechselt: `node werkzeug/stufen.mjs 2500`.
+
+**Warum zocken und nicht würfeln, was kommt?** Ein Bot, der ab und zu Unsinn macht, fühlt sich kaputt an. Leicht
+und Mittel spielen darum vernünftig, aber mit einem Fehler, den auch Menschen machen: Sie hören zu spät auf.
+Dafür rechnen sie denselben Zug wie der Solver, nur nicht auf die Gewinnchance, sondern auf „Punkte im Zug hoch
+g“ – je größer g, desto mehr zählt der große Wurf (Mittel g = 1,8, Leicht g = 3). Andere Werte zum Vergleich,
+gegen den reinen Punkteschnitt (g = 1): 0,3 → 45,3 %, 1,3 → 49,8 %, 1,6 → 44,3 %, 1,8 → 41,9 %, 2 → 35,2 %,
+3 → 25,9 %, 4 → 17,3 %. Zu vorsichtig zu spielen kostet also fast nichts, zu gierig viel; und der reine
+Punkteschnitt ist fast so gut wie der Solver (50,2 % ± 5,7 in 300 Partien) – als „Mittel“ wäre er viel zu stark
+gewesen. Am Ziel rechnen alle Stufen richtig: im letzten Zug und sobald Aufhören 6.000 Punkte brächte. Sonst
+würfe Leicht gewonnene Spiele weg, und das sähe nach einem Fehler der App aus.
+
+**Allein gegen Bots** (Startseite, „Gegen Bots“): Stufe und ein bis drei Bots wählen, beides merkt sich das
+Gerät. Von sich aus steht dort ein Bot auf Mittel, bei Tobi auf Schwer (dagegen rechnet sein Coach). Ein
+angefangenes Spiel geht mit seinen Bots weiter, auch wenn inzwischen etwas anderes eingestellt ist; „Neues
+Spiel“ sagt vorher, dass das alte verloren geht. Aus dem Menü am Tisch geht dasselbe Blatt auf. Je mehr Bots
+mitspielen, desto zügiger würfeln sie (`BOT_EILE`), und **Überspringen** springt über alle bis zum eigenen Zug.
+
+**Am Online-Tisch** kommen neue Bots als Mittel dazu; der Gastgeber stellt jeden einzeln um (Lobby, **Ändern**)
+und nimmt ihn dort auch wieder vom Tisch. Alle sehen die Stufe. Würfelt ein Bot für einen Menschen, der gerade
+weg ist, spielt er schwer – niemandem soll sein Platz verzockt werden.
+
+**Ältere Fassungen am selben Tisch:** Die Stufe steht als `stufe` am Platz des Bots; das Format des Stands ist
+gleich geblieben. Eine App von vor t4 trägt das Feld mit, kennt es aber nicht: Ist sie das Handy des Gastgebers,
+würfelt sie für alle Bots wie bisher (schwer). Ein Bot ohne `stufe` spielt schwer.
+
+Geprüft in `tests/test-bot.mjs` (regelgerecht, richtig am Ziel, Leicht deutlich schwächer), `tests/test-tisch.mjs`
+(wer die Stufe einstellen darf, Ablösen, Einspringen, alte Stände), `tests/test-sitzung.mjs`,
+`tests/test-training.mjs` und `tests/test-online.mjs`.
+
 ## Training und Coach
 
-Du gegen den Bot, alles auf dem Handy. Vor dem Ausführen wird jede Entscheidung bewertet: alle Möglichkeiten
-mit ihrer Gewinnchance, die beste, der Verlust in Prozentpunkten. Urteile: „Optimal“, „Gleich gut“ (bis
-0,005 Punkte), „Fast optimal“ (unter 0,25), „Nicht optimal“. Dazu eine Begründung aus der Rechnung (Niete-Risiko,
-Punkteschnitt, letzter Zug …), der Verlauf aller Entscheidungen und eine Bilanz.
+Allein gegen einen Bot (im Code „Training“) kann ein Coach mitrechnen, alles auf dem Handy. Vor dem Ausführen wird
+jede Entscheidung bewertet: alle Möglichkeiten mit ihrer Gewinnchance, die beste, der Verlust in Prozentpunkten.
+Urteile: „Optimal“, „Gleich gut“ (bis 0,005 Punkte), „Fast optimal“ (unter 0,25), „Nicht optimal“. Dazu eine
+Begründung aus der Rechnung (Niete-Risiko, Punkteschnitt, letzter Zug …), der Verlauf aller Entscheidungen und
+eine Bilanz.
 
-Den Coach gibt es nur im Training: Nur dort (zwei Spieler, jedes Mal neu gemischt) ist die Bewertung exakt.
+Den Coach gibt es nur gegen **einen** Bot: Nur dort (zwei Spieler, jedes Mal neu gemischt) ist die Bewertung
+exakt. Er rechnet immer so, als spielte der Gegner perfekt. Gegen „Schwer“ stimmt das, und nur dann steht auch die
+Gewinnchance in der Kopfzeile. Gegen Leicht und Mittel ist sein Urteil weiter ein guter Maßstab (die Fußzeile
+sagt, womit er rechnet), die Chance wäre aber zu niedrig und bleibt weg.
 
 **Nur auf Tobis Geräten (seit t3).** Tobi, 30.12.2026: „Lass den Coach nur bei mir einbauen, nicht bei den
-anderen.“ Bis t2 hatte jeder im Training den Coach. Jetzt gilt:
+anderen.“ Bis t2 hatte jeder den Coach. Jetzt gilt:
 
 - **Tobis Gerät** ist eines, auf dem er in seiner Übersicht „Meine Apps“ angemeldet ist. Die liegt unter
   derselben Herkunft (finanzdienste.github.io) und teilt sich deshalb den Speicher des Browsers mit Tutto:
@@ -226,20 +319,48 @@ anderen.“ Bis t2 hatte jeder im Training den Coach. Jetzt gilt:
   Eintrag da ist – der Wert wird nie gelesen, nie verschickt. Meldet er sich in „Meine Apps“ ab, ist der Coach
   beim nächsten Öffnen von Tutto weg; meldet er sich an, ist er da. Das gilt je Browser: Die über Chrome
   installierte App teilt sich den Speicher mit Chrome, nicht mit Samsung Internet.
-- **Alle anderen** spielen dasselbe Training ohne Coach: kein Urteil nach der Entscheidung, keine Gewinnchance
-  in der Kopfzeile, kein Verlauf der Entscheidungen, am Ende kein „davon optimal“. Die Bilanz (Partien, Siege)
-  bleibt. Auf der Startseite und in den Regeln fehlen die Sätze über den Coach (`[data-coach]`).
+- **Alle anderen** spielen dasselbe ohne Coach: kein Urteil nach der Entscheidung, keine Gewinnchance in der
+  Kopfzeile, kein Verlauf der Entscheidungen, am Ende kein „davon optimal“. Die Bilanz (Partien, Siege) bleibt.
+  Im Blatt „Gegen Bots“ und in den Regeln fehlen die Sätze über den Coach (`[data-coach]`).
 - Das ist ausgeblendet, nicht geheim: Das Repo ist öffentlich, `js/coach.js` und die Tabelle des Solvers
   liegen weiter bei jedem im Vorrat. Wer in seinem Browser den Eintrag von Hand anlegt, hat den Coach auch.
   Für eine Familienrunde reicht das; ein echter Schutz bräuchte eine Anmeldung, und die gibt es hier nicht.
 
-Geprüft in `tests/test-training.mjs` („Alle anderen: Training ohne Coach“, An- und Abmelden in „Meine Apps“
+Geprüft in `tests/test-training.mjs` („Alle anderen: gegen Bots ohne Coach“, An- und Abmelden in „Meine Apps“
 schaltet um) und `tests/test-offline.mjs` (der Coach rechnet auf Tobis Gerät ohne Netz). Dass der Schlüssel
 dort so heißt, prüft `tests/test-apps.mjs` im Repo Apps.
 
 **Nicht in dieser App:** die Erklärungen von Fable aus dem Artifact „Tutto-Trainer“. Die laufen dort über das
 Claude-Konto dessen, der zuschaut; eine öffentliche App bräuchte dafür einen API-Schlüssel im Code, und der
 gehört nicht in ein öffentliches Repo. Die festen Begründungen des Solvers sind dieselben wie dort.
+
+## Tutorial
+
+Tobi, 30.12.2026: „Und es soll natürlich ein tutorial geben“. Kein Text zum Durchblättern, sondern die erste Runde
+am echten Spieltisch, geführt: Oben steht in höchstens drei Zeilen, was zu tun ist, unten sind die Knöpfe wie
+immer, und was man antippen soll, pulsiert golden. Alles andere tut in diesem Schritt nichts. So lernt man die
+Handgriffe dort, wo man sie danach braucht. Es dauert etwa zwei Minuten, zehn Schritte:
+
+1. Karte ziehen; eine 1 und eine 5 zur Seite, weiterwürfeln; ein Drilling, aufhören: 350 Punkte.
+2. Der Bot zieht die Stop-Karte.
+3. Zwei 1er, weiterwürfeln – Niete, die Punkte des Zugs sind weg.
+4. Der Bot hat eine Niete. Dann alle sechs zur Seite: Tutto, die Karte zählt. Am Ende steht es 1.500 zu 0.
+
+Karten und Würfe stehen fest (`ABLAUF` in `js/tutorial.js`), die Schritte mit ihren Texten auch (`SCHRITTE`).
+Gespielt wird mit denselben Regeln wie sonst; der Test rechnet nach, dass jede Zahl in den Texten stimmt.
+
+- **Angeboten** wird es auf der Startseite groß („Neu bei Tutto?“), solange jemand weder Namen noch Spiel hat;
+  danach steht es klein als „So geht’s“. **Kenn ich** räumt die große Karte weg.
+- **Wer eingeladen ist**, soll zuerst an den Tisch: Dort fragt die Lobby „Neu bei Tutto?“. Das Tutorial läuft dann,
+  während der Tisch im Hintergrund weiterläuft (`wartet` in `js/app.js`) – die anderen sehen einen weiter dort
+  sitzen. Startet die Partie, holt die App einen mitten aus dem Tutorial an den Tisch („Es geht los!“). Die
+  Zurück-Taste führt in die Lobby. Wer einmal eine Partie gespielt hat, wird nicht mehr gefragt.
+- **Es ist kein Spiel:** Nichts davon zählt in der Bilanz, ein angefangenes Spiel gegen Bots bleibt liegen, der
+  Coach schweigt, und an Tobis Übersicht geht nichts darüber (nur, dass die App offen ist).
+
+Geprüft in `tests/test-tutorial.mjs` (Regeln und Zahlen; jeder Schritt im Browser; falsche Tipps; Abbrechen,
+Zurück, Neuladen; 360 × 640 ohne Wischen), aus der Lobby heraus in `tests/test-einladen.mjs`, ohne Netz in
+`tests/test-offline.mjs`.
 
 ## Was Tobi von der Nutzung sieht
 
@@ -248,7 +369,7 @@ Tobi, 30.12.2026: „Außerdem will ich die Nutzung im Detail unter meine Apps s
 Bis t2 meldete Tutto nichts. Seit t3 meldet die App in zwei Stufen (`js/melden.js`, SQL: Abschnitt „Nutzung“
 in `supabase/tutto.sql`):
 
-**Ohne Namen, von jedem Gerät.** Einmal am Tag, dass Tutto offen war, und jede beendete Trainingspartie – als
+**Ohne Namen, von jedem Gerät.** Einmal am Tag, dass Tutto offen war, und jedes beendete Spiel gegen Bots – als
 bloße Zahl je Tag (`tutto_zaehlen` → `tutto_tage`). Keine Kennung, kein Name; jede Meldung trägt nur eine
 zufällige Nummer, damit nichts doppelt zählt. Die Partien am Online-Tisch zählt der Server selbst (Trigger
 `tutto_partie`, wenn der Stand eines Tischs auf „Ende“ geht).
@@ -257,22 +378,25 @@ zufällige Nummer, damit nichts doppelt zählt. Die Partien am Online-Tisch zäh
 einmal – nicht nur ein Hinweis, sondern eine Frage mit zwei gleich großen Knöpfen, wie in Tobis Sachen-App:
 
 > **Darf Tobi sehen, wie du spielst?** Tobi hat diese App gebaut. Mit deinem Okay sieht er in seiner Übersicht
-> mit deinem Namen: wann und wie lange du Tutto offen hast, ob du trainierst oder am Tisch sitzt, und wie deine
-> Partien ausgehen. – **Okay** / **Lieber nicht**
+> mit deinem Namen: wann und wie lange du Tutto offen hast, ob du gegen Bots spielst oder am Tisch sitzt, und
+> wie deine Partien ausgehen. – **Okay** / **Lieber nicht**
 
 - Gefragt wird einmal je Gerät, beim Start auf der Startseite oder in der Lobby – nie mitten in einer Partie,
-  und bei einer Einladung erst, wenn der Name steht. Das Blatt nur zu schließen ist keine Antwort: Die App
-  fragt beim nächsten Start wieder. Danach steht es auf der Startseite ganz unten unter „Was Tobi sieht“.
+  und bei einer Einladung erst, wenn der Name steht. Wer die App zum allerersten Mal öffnet und noch keinen
+  Namen hat, soll erst ankommen: Ihn fragt sie beim zweiten Start oder am Tisch (seit t4; bis dahin geht
+  ohnehin nichts mit Namen hinaus, und „Was Tobi sieht“ steht von Anfang an unten). Das Blatt nur zu schließen
+  ist keine Antwort: Die App fragt beim nächsten Start wieder.
 - Nach „Okay“ meldet das Gerät (`tutto_melden`): wann die App vorn ist und wo man gerade ist – Startseite,
   Lobby, Tisch, Training –, je zwei Minuten und Ort ein Zeitpunkt; dazu Ereignisse: Tisch aufgemacht, an einen
   Tisch gesetzt, Partie gestartet („3 am Tisch, davon 1 Bot“), Partie beendet (eigener Platz, eigene Punkte,
-  Runden), Training beendet (Ergebnis, Runden), als App installiert. Dazu Name, Fassung und ob installiert.
+  Runden), Spiel gegen Bots beendet (Ergebnis, Runden, Stufe; gegen mehrere der eigene Platz), als App
+  installiert. Dazu Name, Fassung und ob installiert.
 - **Nie:** einzelne Würfe oder Entscheidungen, Namen oder Punkte der anderen am Tisch, der Code eines Tischs.
   Die Kennung fürs Melden ist eine eigene zufällige – nicht die, mit der das Handy am Tisch sitzt.
 - „Lieber nicht“ meldet nichts mit Namen; nach einem früheren „Okay“ löscht es auch, was schon bei Tobi liegt
   (`tutto_vergessen`).
-- **Tobis eigene Geräte** (siehe „Training und Coach“) fragt die App nicht – dort meldet sie immer, und beim
-  Training steht dabei, wie viele Entscheidungen der Coach optimal fand. Hat das Gerät in der App keinen Namen,
+- **Tobis eigene Geräte** (siehe „Training und Coach“) fragt die App nicht – dort meldet sie immer, und gegen
+  einen Bot steht dabei, wie viele Entscheidungen der Coach optimal fand. Hat das Gerät in der App keinen Namen,
   heißt es in der Übersicht „Tobi“.
 
 Ohne Netz bleibt alles auf dem Gerät (`tutto.melden`, höchstens 300 Zeitpunkte, 300 Ereignisse, 60 Zählungen)
@@ -336,7 +460,7 @@ App-Übersicht und in den Einstellungen des Handys steht ([web.dev: WebAPKs](htt
   zeigt ein Blatt die Schritte: Android (Chrome-Menü, Samsung Internet) oder iPhone (Safari → Teilen → „Zum
   Home-Bildschirm“), je nach Gerät. Meldet sich der Browser, während das Blatt offen ist, bekommt es den Knopf
   „Jetzt installieren“.
-- Der Dialog von Chrome auf Android zeigt Beschreibung und vier Bilder der App
+- Der Dialog von Chrome auf Android zeigt Beschreibung und fünf Bilder der App
   ([web.dev: Richer Install UI](https://web.dev/articles/web-apps/richer-install-ui)): `description` und
   `screenshots` im Manifest, die Bilder liegen in `bilder/` (720 × 1480) und kommen aus
   `node werkzeug/bilder.mjs`. Sie liegen nicht im Vorrat des Service Workers – nur der Browser holt sie, beim
@@ -345,10 +469,12 @@ App-Übersicht und in den Einstellungen des Handys steht ([web.dev: WebAPKs](htt
   installiert und geht trotzdem im Browser auf, auch nicht: `tutto.app` merkt sich `installiert`
   (Ereignis `appinstalled`, angenommener Dialog oder ein Start als App) oder `spaeter`. Bietet der Browser das
   Installieren wieder an, ist die App entfernt worden – dann gilt das Angebot wieder.
-- Langer Druck auf das App-Symbol zeigt den Kurzbefehl **Training** (`shortcuts` im Manifest, Adresse
-  `…/#training`).
+- Langer Druck auf das App-Symbol zeigt den Kurzbefehl **Gegen Bots** (`shortcuts` im Manifest, Adresse
+  `…/#training`): Ein angefangenes Spiel geht weiter, sonst beginnt eins mit der gemerkten Stufe.
 - Kleinigkeiten, die eine App von einer Seite unterscheiden: kein Zoom beim schnellen Doppeltipp, Knöpfe und
-  Würfel lassen sich nicht markieren.
+  Würfel lassen sich nicht markieren; die Leiste des Handys nimmt die Farbe der Seite an; Blätter lassen sich
+  am Kopf nach unten wegziehen, und die Zurück-Taste von Android schließt erst das Blatt (`CloseWatcher`, Chrome
+  ab 126, Samsung Internet ab 28 – anderswo schließt das Kreuz).
 - Neue Fassungen: Die Seite in der App holt sich der Service Worker beim Start (ein Neuladen, siehe „Ohne
   Netz“). Was im Manifest steht (Name, Symbol, Kurzbefehl), übernimmt Chrome für ein installiertes Paket erst
   später – es sieht höchstens alle 24 Stunden nach und tauscht das Paket, wenn die App zu ist und das Handy am
@@ -374,9 +500,10 @@ installierte Paket, das iPhone.
 ## Ohne Netz
 
 - App-Hülle im Vorrat von `sw.js` (alle Module, Schriften, Symbole). Seitenaufrufe erst Netz, sonst Vorrat;
-  alles andere aus dem Vorrat. Das Training läuft ohne Netz ganz normal.
+  alles andere aus dem Vorrat. Das Spiel gegen Bots (alle Stufen) und das Tutorial laufen ohne Netz ganz normal.
 - Der Online-Tisch braucht Netz. Ohne sagt die Startseite das in einem Satz; am Tisch steht oben „Keine
   Verbindung. Ich versuche es weiter.“, und die angefangene Aktion geht von selbst hinaus, sobald Netz da ist.
+  Eine Einladung, die ohne Netz aufgeht, wird vorgemerkt (siehe „Freunde einladen“).
 - Schriften liegen in `schrift/` (Bricolage Grotesque und Atkinson Hyperlegible, beide SIL Open Font License,
   Lizenztexte daneben). Die App fragt außer dem eigenen Server und dem der Tische niemanden.
 
@@ -387,21 +514,24 @@ Geprüft in `tests/test-offline.mjs` (Server wirklich abgeschaltet).
 
 ## Tests
 
-`node tests/lauf.mjs` (alles, gut zwei Minuten) und `npm run lint`. Jeder Test ist ein eigenes Programm.
+`node tests/lauf.mjs` (alles, gut drei Minuten) und `npm run lint`. Jeder Test ist ein eigenes Programm.
 
 | Test | Was er prüft |
 |---|---|
 | `test-logik` | Auswahlen, Wahrscheinlichkeiten, Zug-Rechnung, Tabelle, Stichprobe der Vergleichsfälle |
 | `test-spiel` | jede Karte, Plus/Minus und Ende mit mehreren Plätzen, Stapel, Bilder, 200 Zufallspartien |
-| `test-bot` | zu zweit gleich dem Solver; Partien mit zwei bis sechs Bots; klare Lagen mit mehreren Plätzen |
+| `test-bot` | zu zweit gleich dem Solver; Partien mit zwei bis sechs Bots; klare Lagen mit mehreren Plätzen; Leicht und Mittel: regelgerecht, richtig am Ziel, schwächer |
+| `test-tisch` | Bots mit Stufen: wer sie einstellen darf, Ablösen und Einspringen, Tische aus älteren Fassungen, ein bis drei Bots allein |
 | `test-sql` | `supabase/tutto.sql` in einem echten Postgres (PGlite): Versionen, Bilder, Grenzen, Rechte; Nutzung: Melden, Vergessen, Zählen, Trigger, nichts doppelt |
-| `test-sitzung` | mehrere Handys ohne Browser gegen das echte SQL: ganze Partien, verlorene Antworten, Gastgeber fällt aus, jemand geht, jemand steigt ein, Tisch weg, neuere Fassung |
+| `test-sitzung` | mehrere Handys ohne Browser gegen das echte SQL: ganze Partien, verlorene Antworten, Gastgeber fällt aus, jemand geht, jemand steigt ein, Tisch weg, neuere Fassung; ohne Server: ein und drei Bots, alte Spielstände, Tutorial |
 | `test-app` | Vorrat des Service Workers vollständig, alle Elemente da, Manifest installierbar (Bilder, Kurzbefehl), nichts von fremden Servern, keine Schlüssel |
-| `test-start` | der Name bleibt (Neuladen, neues Fenster, Umbenennen, zweite Einladung ohne Frage); Installieren: Band, „Später“, Schritte je Gerät, nachgestellter Dialog des Browsers, als App nichts davon; Kurzbefehl ins Training |
-| `test-training` | Training im Browser mit vorgegebenen Karten und Würfen; auf Tobis Gerät sagt der Coach, was der Solver sagt; alle anderen spielen ohne Coach |
-| `test-melden` | was an Tobis Übersicht geht: die Frage, „Okay“ und „Lieber nicht“, eine Partie am Tisch, Training, ohne Netz, verlorene Antwort, nichts doppelt, nichts von Testgeräten |
-| `test-online` | vier Handys im Browser: Einladung, Lobby, Partie, jemand ist weg, Einsteigen, Ergebnis, nochmal, Verlassen |
-| `test-offline` | App, Training und Coach ohne Server; gemerkter Name, Anleitung zum Installieren und Kurzbefehl ohne Netz; Meldungen bleiben auf dem Gerät |
+| `test-start` | der Name bleibt (Neuladen, neues Fenster, Umbenennen, zweite Einladung ohne Frage); Installieren: Band, „Später“, Schritte je Gerät, nachgestellter Dialog des Browsers, als App nichts davon; „Neu bei Tutto?“, der Becher, Kurzbefehl |
+| `test-einladen` | was per WhatsApp hinausgeht und dass ein Freund damit am Tisch landet; Teilen, Kopieren, Einladung ohne Netz; Tutorial beim Warten in der Lobby |
+| `test-tutorial` | Karten, Würfe und Texte passen zu den Regeln; alle Schritte im Browser, nur das Verlangte geht; Abbrechen, Zurück, Neuladen, wenig Höhe |
+| `test-training` | gegen Bots im Browser mit vorgegebenen Karten und Würfen: Stufen, ein bis drei Bots, Weiterspielen, Überspringen; auf Tobis Gerät sagt der Coach, was der Solver sagt; alle anderen spielen ohne Coach |
+| `test-melden` | was an Tobis Übersicht geht: die Frage, „Okay“ und „Lieber nicht“, eine Partie am Tisch, Spiele gegen Bots, ohne Netz, verlorene Antwort, nichts doppelt, nichts von Testgeräten |
+| `test-online` | vier Handys im Browser: Einladung, Lobby, Bots und ihre Stufe, Partie, jemand ist weg, Einsteigen, Ergebnis, nochmal, Verlassen |
+| `test-offline` | App, Tutorial, Bots in jeder Stufe und Coach ohne Server; Link kopieren; gemerkter Name, Anleitung zum Installieren und Kurzbefehl ohne Netz; Meldungen bleiben auf dem Gerät |
 
 Die Browsertests laufen am Handyformat 360 × 740 und prüfen, dass nichts über den Rand ragt.
 
@@ -474,14 +604,45 @@ Stand 30.12.2026 (Fassung t3, Coach nur bei Tobi und „Was Tobi von der Nutzung
 
 ## Gestaltung
 
-„Spieltisch“ (Kommentar oben in `css/tutto.css`): oben der Stand aller am Tisch, in der Mitte Karte und Würfel
-als einzige laute Elemente, darunter die Knöpfe für den eigenen Zug. Hell und dunkel folgen dem Gerät. Sechs
-Platzfarben als Erkennungspunkte neben den Namen. Bots heißen Blechi, Schraube, Funke, Zahnrad und Robo, damit
-sie niemand für ein Familienmitglied hält.
+Tobi, 30.12.2026: „alles soll so richtig smooth und gut durchdesigned sein“. Seit t4 gilt „Spieltisch“ für die ganze
+App (`css/tutto.css`, Kommentar oben):
+
+- **Alles, was man anfasst, hat unten eine Kante** – Würfel, Karten, Knöpfe, Kacheln. Ein Druck schiebt es auf den
+  Tisch. Das ist die eine Idee, aus der der Rest kommt.
+- **Die eine laute Fläche ist der Filz**, tiefblau. Nur auf ihm liegen Würfel und Karten: am Spieltisch in der
+  Mitte, auf der Startseite oben, in den Regeln bei „Was zählt“. Alles andere bleibt ruhig.
+- **Gold heißt überall „ausgewählt“ oder „hier geht es weiter“** (gewählte Würfel, Tutorial, Tutto).
+- Schrift: Bricolage Grotesque für Zahlen und Überschriften, Atkinson Hyperlegible zum Lesen. Hell und dunkel folgen
+  dem Gerät. Sechs Platzfarben als Erkennungspunkte neben den Namen, nie die einzige Auskunft.
+- **Startseite:** Statt eines Logos liegen oben sechs echte Würfel. Antippen würfelt, und die Zeile darunter sagt,
+  was in diesem Wurf zählt – mit derselben Rechnung wie am Tisch.
+- **Am Tisch** zeigt „Zur Seite“ sechs Plätze (alle voll = Tutto), Würfel, die nicht zählen, liegen blasser da, und
+  die Würfel sind so groß, wie der Filz es zulässt (`data-gross`, vier Größen; ein `ResizeObserver` misst, weil
+  eine Größenabfrage auf die Höhe in CSS hier nicht griff). Bei 360 Pixeln Breite passt ein Spiel gegen einen Bot
+  ab 560 Höhe ohne Wischen auf den Bildschirm, gegen drei ab 620, das Tutorial ab 640.
+- Bots heißen Blechi, Schraube, Funke, Zahnrad und Robo, damit sie niemand für ein Familienmitglied hält.
+
+**Bewegung antwortet auf etwas**, sie schmückt nicht: Würfel rollen und landen, was zur Seite kommt, fliegt dorthin,
+Punkte zählen hoch, Karten drehen sich um, Tutto und Niete bekommen einen Stempel, wer gewinnt, auf den regnet es
+Würfel. Seiten kommen von rechts, wenn es an den Tisch geht, und von links zurück; Blätter gleiten von unten. Dazu
+ein kurzes Vibrieren (abstellbar). Regeln dafür:
+
+- Nichts davon hält den Ablauf auf oder schluckt einen Tipp (deshalb keine View Transitions: Die legen sich über
+  die Seite und fangen Tipps ab, solange sie laufen).
+- Wer Bewegung am Gerät abgestellt hat, bekommt keine (`ruhig()` in `js/dom.js`, `prefers-reduced-motion`); in den
+  Tests ist sie auch aus.
+- `html` schneidet seitlich ab, damit eine hereingleitende Seite das Fenster nicht für einen Augenblick breiter
+  macht.
+
+Nachgemessen am 30.12.2026 in Chromium mit sechsfach gebremstem Prozessor: Median 17 ms von Bild zu Bild bei jedem
+Handgriff (60 Bilder je Sekunde), einzelne längere Aufgaben bis 0,25 s direkt nach einem Tipp.
 
 ## Bewusst nicht gebaut
 
 - Ein Handy, das reihum geht (Tobi wollte: jeder am eigenen).
+- Bots, die ab und zu absichtlich Unsinn machen (siehe „Bots“), und die Wahl der Stufe mitten in einer Partie.
+- Zugriff aufs Adressbuch zum Einladen: Die Kontakte sucht man in WhatsApp aus, die App sieht sie nie.
+- Das Tutorial für jede einzelne Karte: Es zeigt Bonus und Stop, den Rest erklärt „Regeln und Karten“ mit Bildern.
 - Coach am Online-Tisch (wäre dort nicht exakt, siehe oben).
 - Der Coach für alle (Tobi wollte ihn nur bei sich) – und ein echter Schutz davor, ihn sich selbst
   freizuschalten (bräuchte eine Anmeldung).

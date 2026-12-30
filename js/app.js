@@ -3,23 +3,28 @@
  *
  * Auf dem Handy liegt (localStorage):
  *   tutto.ich       {id, name} – die Kennung gibt sich das Handy einmal selbst
- *   tutto.tisch     {code} – der Online-Tisch, an dem man zuletzt saß
+ *   tutto.tisch     {code} – der Online-Tisch, an dem man zuletzt saß ({offen: true}: Einladung, die noch auf Netz wartet)
  *   tutto.ort       'start' | 'tisch' | 'training' – wohin die App nach dem Neuladen zurückgeht
- *   tutto.einst     {tempo, vib}
- *   tutto.training  das angefangene Trainingsspiel, tutto.coach sein Verlauf und die Bilanz
+ *   tutto.einst     {tempo, vib, stufe, bots} – stufe und bots: gegen wen man allein spielt
+ *   tutto.training  das angefangene Spiel gegen Bots, tutto.coach sein Verlauf und die Bilanz
  *   tutto.app       'installiert' | 'spaeter' – ob die Startseite das Installieren noch anbietet
+ *   tutto.tutorial  'fertig' | 'weg' – das Tutorial ist durchgespielt oder wurde abgewinkt
+ *   tutto.da        1, sobald die App einmal offen war (der allererste Besuch bekommt keine Frage zu Tobi)
  *   tutto.melden    was für Tobis Übersicht gemerkt ist und ob man „Okay“ gesagt hat (js/melden.js)
  */
-import { $, toast, oeffne, schliesse, blattOffen, TEST } from './dom.js';
+import { $, toast, oeffne, schliesse, blattOffen, beiBlatt, wuerfelSVG, ruhig, rolleAugen, avatar, TEST } from './dom.js';
 import { tisch } from './spieltisch.js';
-import { OnlineSitzung, TrainingSitzung } from './sitzung.js';
+import { OnlineSitzung, TrainingSitzung, TutorialSitzung, istTrainingsStand } from './sitzung.js';
 import { server, neuerCode, neueKennung, codeAus, einladung, Netzfehler } from './netz.js';
-import { saubererName, chefPlatz } from './tisch.js';
+import { saubererName, chefPlatz, BOT_STUFEN, STUFEN_NAME, stufeVon } from './tisch.js';
 import { MAX_PLAETZE, MIN_PLAETZE, setzeZufall } from './spiel.js';
+import { auswahlen, positionenFuer } from './logik.js';
+import { auswahlText, zahlDE } from './coach.js';
+import { ABLAUF } from './tutorial.js';
 import { melden } from './melden.js';
 
 /** Dieselbe Fassung steht als VERSION in sw.js (tests/test-app.mjs vergleicht beide). */
-export const FASSUNG = 't3';
+export const FASSUNG = 't4';
 
 const speicher = {
   lies(key) { try { const t = localStorage.getItem(key); return t ? JSON.parse(t) : null; } catch { return null; } },
@@ -40,25 +45,59 @@ const beiTobi = () => { try { return !!localStorage.getItem(TOBIS_ZEICHEN); } ca
 const gemerkt = speicher.lies('tutto.ich');
 const ich = gemerkt && /^[a-z0-9]{8,40}$/.test(gemerkt.id || '') ? { id: gemerkt.id, name: saubererName(gemerkt.name) } : { id: neueKennung(), name: '' };
 speicher.schreib('tutto.ich', ich);
-const einst = Object.assign({ tempo: 'normal', vib: 'an' }, speicher.lies('tutto.einst'));
+// Bei Tobi steht die Stufe von sich aus auf Schwer: Der Coach rechnet gegen einen perfekten Gegner, und nur dann
+// steht die Gewinnchance in der Kopfzeile (js/spieltisch.js mitChance).
+const einst = Object.assign({ tempo: 'normal', vib: 'an', stufe: beiTobi() ? 'schwer' : 'mittel', bots: 1 }, speicher.lies('tutto.einst'));
+if (!BOT_STUFEN.includes(einst.stufe)) einst.stufe = 'mittel';
+if (![1, 2, 3].includes(einst.bots)) einst.bots = 1;
+/** Der allererste Besuch auf diesem Gerät: Da fragt die App noch nicht nach Tobi (siehe „Was Tobi sieht“). */
+const erstesMal = !speicher.lies('tutto.da');
+speicher.schreib('tutto.da', 1);
 
 let S = null;                 // die laufende Sitzung
+let wartet = null;            // der Online-Tisch, der weiterläuft, während jemand aus der Lobby das Tutorial spielt
 let ansicht = 'start';
 let eingeladen = '';          // Code aus einer Einladung, solange der Name noch fehlt
 let umbenennen = false;
 let setztSich = 0;            // > 0: Die App nimmt gerade von selbst Platz (der Name ist bekannt)
+let nachholen = '';           // Code eines Tischs, an den es geht, sobald wieder Netz da ist
 
 // ---------- Ansichten ----------
 
+/** Wo man gerade ist, für Tobis Übersicht: Das Tutorial zählt wie der Ort, von dem es losging (es ist keine Partie). */
+const ortFuerMelden = (name) => {
+  if (name !== 'spiel') return name;
+  if (S && S.art === 'training') return 'training';
+  if (S && S.art === 'tutorial') return wartet ? 'lobby' : 'start';
+  return 'tisch';
+};
+
+const TIEFE = { start: 0, lobby: 1, spiel: 2 };
 function zeigeAnsicht(name) {
+  const vorher = ansicht;
   ansicht = name;
-  for (const a of ['start', 'lobby', 'spiel']) $(`s-${a}`).hidden = a !== name;
-  renderInstallieren();
-  melden.ort(name === 'spiel' ? (S && S.art === 'training' ? 'training' : 'tisch') : name);
-  if (name !== 'spiel') setTimeout(frageWennFrei, TEST ? 30 : 1200);
+  for (const a of ['start', 'lobby', 'spiel']) {
+    const el = $(`s-${a}`);
+    el.hidden = a !== name;
+    el.classList.remove('vor', 'zurueck');
+  }
+  // Tiefer in die App hinein (an den Tisch) kommt die neue Seite von rechts, zurück von links.
+  if (name !== vorher && !ruhig()) $(`s-${name}`).classList.add(TIEFE[name] > TIEFE[vorher] ? 'vor' : 'zurueck');
   window.scrollTo(0, 0);
+  leisteFaerben();
+  renderInstallieren();
+  melden.ort(ortFuerMelden(name));
+  if (name !== 'spiel') setTimeout(frageWennFrei, TEST ? 30 : 1200);
   wachBleiben();
 }
+
+/** Die Leiste des Handys oben (Uhr, Akku) hat die Farbe, die darunter anfängt: auf der Startseite der Filz. */
+function leisteFaerben() {
+  const stil = window.getComputedStyle(document.documentElement);
+  const farbe = stil.getPropertyValue(ansicht === 'start' ? '--filz' : '--bg').trim();
+  if (farbe) for (const m of document.querySelectorAll('meta[name="theme-color"]')) m.setAttribute('content', farbe);
+}
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', leisteFaerben);
 
 function meldung(text) {
   const el = $('start-meldung');
@@ -89,6 +128,18 @@ function renderName(bearbeiten) {
   if (document.activeElement !== $('name')) $('name').value = ich.name;
 }
 
+/** Das angefangene Spiel gegen Bots, wenn es sich weiterspielen lässt: {runde, bots, stufe} – sonst null. */
+function laufendesTraining() {
+  const tr = speicher.lies('tutto.training');
+  if (!tr || !istTrainingsStand(tr.stand) || tr.stand.phase !== 'spiel' || tr.stand.spiel.ende || !(tr.stand.spiel.zugNr > 1)) return null;
+  const bots = tr.stand.plaetze.slice(1);
+  return { runde: tr.stand.spiel.runde, bots: bots.length, stufe: stufeVon(bots[0]) };
+}
+const gegnerText = (g) => `${g.bots === 1 ? 'einen Bot' : `${g.bots} Bots`} auf ${STUFEN_NAME[g.stufe]}`;
+
+/** Hat auf diesem Gerät noch nie gespielt und das Tutorial weder gemacht noch abgewinkt. */
+const kenntTuttoNicht = () => !speicher.lies('tutto.tutorial') && !speicher.lies('tutto.training') && !speicher.lies('tutto.coach');
+
 function renderStart() {
   renderName(false);
   renderInstallieren();
@@ -97,12 +148,25 @@ function renderStart() {
   renderTobi();
   const t = speicher.lies('tutto.tisch');
   $('start-zurueck').hidden = !(t && t.code) && !eingeladen;
-  $('start-zurueck-titel').textContent = eingeladen ? 'Du bist eingeladen' : 'Dein Tisch läuft noch';
-  $('start-zurueck-text').textContent = eingeladen ? 'Trag unten deinen Namen ein, dann geht es an den Tisch.' : 'Du kannst jederzeit zurück an den Tisch.';
-  $('start-zurueck-knopf').textContent = eingeladen ? 'An den Tisch' : 'Zurück an den Tisch';
-  $('start-vergessen').hidden = !!eingeladen;
-  const tr = speicher.lies('tutto.training');
-  $('training-knopf').textContent = tr && tr.stand && tr.stand.phase === 'spiel' && tr.stand.spiel && tr.stand.spiel.zugNr > 1 ? 'Training fortsetzen' : 'Training starten';
+  const offen = !eingeladen && !!t && !!t.offen;       // eine Einladung, die noch auf Netz wartet
+  $('start-zurueck-titel').textContent = eingeladen ? 'Du bist eingeladen' : (offen ? 'Deine Einladung wartet' : 'Dein Tisch läuft noch');
+  $('start-zurueck-text').textContent = eingeladen ? 'Ein Name noch, dann sitzt du mit am Tisch.' : (offen ? 'Sobald du Internet hast, geht es an den Tisch.' : 'Du kannst jederzeit zurück an den Tisch.');
+  $('start-zurueck-knopf').textContent = eingeladen || offen ? 'An den Tisch' : 'Zurück an den Tisch';
+  $('start-vergessen').textContent = eingeladen ? 'Nicht jetzt' : 'Vergessen';
+  // Wer eingeladen ist, hat hier genau eins zu tun: Das Feld für den Namen steht bei der Einladung, und „Tisch
+  // aufmachen“ ist weg – sonst tippt man nach dem Namen auf den falschen Knopf und sitzt allein an einem neuen Tisch.
+  if (eingeladen) {
+    $('start-zurueck').insertBefore($('name-feld'), $('start-zurueck-reihe'));
+    $('start-zurueck').appendChild($('start-meldung'));
+  } else {
+    $('name-zeile').after($('name-feld'));
+    $('start-zusammen').appendChild($('start-meldung'));
+  }
+  $('start-zusammen').hidden = !!eingeladen;
+  // Wer eingeladen ist, soll erst an den Tisch – dort bietet ihm die Lobby das Tutorial an.
+  $('start-neu').hidden = !!ich.name || !kenntTuttoNicht() || !!eingeladen;
+  const tr = laufendesTraining();
+  $('bots-knopf-klein').textContent = tr ? `Weiterspielen, Runde ${tr.runde}` : 'Allein, auch ohne Internet';
   $('fassung').textContent = `Fassung ${FASSUNG}.`;
 }
 
@@ -115,6 +179,7 @@ function zurStartseite() {
 }
 
 function beendeSitzung() {
+  if (wartet) { wartet.ende(); wartet = null; }
   if (!S) return;
   S.ende();
   S = null;
@@ -131,7 +196,17 @@ const H = {
   melde: (was, mehr) => melden.tu(was, mehr),
   zaehle: (was) => melden.zaehle(was),
   ich: () => ich,
-  teilen,
+  einladen: () => oeffne('blatt-einladen'),
+  bots: () => oeffne('blatt-bots'),
+  /** Wartet in der Lobby ein Tisch, bis das Tutorial vorbei ist? */
+  tischWartet: () => !!wartet,
+  /** Das Tutorial ist vorbei. wie: 'bots' (durchgespielt, jetzt gegen einen Bot), 'start' (durchgespielt), 'weg' (abgebrochen). */
+  tutorialVorbei(wie) {
+    if (wie !== 'weg' || !speicher.lies('tutto.tutorial')) speicher.schreib('tutto.tutorial', wie === 'weg' ? 'weg' : 'fertig');
+    if (wartet) { zurueckAnTisch(); return; }
+    zurStartseite();
+    if (wie === 'bots') oeffne('blatt-bots');
+  },
   zurStartseite,
   verlassen,
 };
@@ -158,6 +233,8 @@ function meldeTisch(s) {
   s.phaseVorher = st.phase;
   const platz = s.lage.platz;
   if (platz < 0 || !st.spiel) return;
+  // Wer eine Partie gespielt hat, muss nicht mehr gefragt werden, ob er Tutto kennt.
+  if (!speicher.lies('tutto.tutorial')) speicher.schreib('tutto.tutorial', 'weg');
   const n = st.plaetze.length, bots = st.plaetze.filter((p) => p.art === 'bot').length;
   const amTisch = `${n} am Tisch${bots ? `, davon ${bots} ${bots === 1 ? 'Bot' : 'Bots'}` : ''}`;
   const schluessel = (was) => `${s.code.slice(-4)}|${st.partie}|${was}`;
@@ -172,6 +249,14 @@ function meldeTisch(s) {
 
 function verdrahte(s) {
   s.an('stand', () => {
+    if (wartet === s && s.stand.phase !== 'lobby') {
+      // Mitten im Tutorial geht es am Tisch los: hin da.
+      zurueckAnTisch();
+      toast('Es geht los!');
+      if (einst.vib !== 'aus' && navigator.vibrate) { try { navigator.vibrate(140); } catch { /* egal */ } }
+      meldeTisch(s);
+      return;
+    }
     if (S !== s) return;
     meldeTisch(s);
     const vorher = ansicht;
@@ -185,9 +270,10 @@ function verdrahte(s) {
     if (ansicht === 'lobby') renderLobby(); else if (ansicht === 'spiel') tisch.anwesend();
   });
   s.an('status', (st) => {
-    if (S !== s) return;
+    if (S !== s && wartet !== s) return;
     if (st === 'weg') speicher.weg('tutto.tisch');
     if (st === 'veraltet') neueFassungHolen();
+    if (S !== s) return;                       // das Tutorial läuft noch; die Lobby sagt es danach
     if (ansicht === 'lobby') renderLobby(); else if (ansicht === 'spiel') tisch.status();
   });
 }
@@ -205,8 +291,30 @@ async function anTisch(code, neu) {
   }
 }
 
+/**
+ * Ohne Netz an einen Tisch: Die Einladung geht nicht verloren. Sie steht auf der Startseite, und sobald der Server
+ * wieder antwortet, geht es von selbst an den Tisch – solange man auf der Startseite ist und nichts anderes tut.
+ */
+let nachholUhr = 0;
+function merkeFuerSpaeter(code) {
+  const t = speicher.lies('tutto.tisch');
+  if (!t || t.code !== code) speicher.schreib('tutto.tisch', { code, offen: true });
+  nachholen = code;
+  clearInterval(nachholUhr);
+  nachholUhr = setInterval(holeNach, TEST ? 150 : 8000);
+}
+async function holeNach() {
+  if (!nachholen) { clearInterval(nachholUhr); return; }
+  const beschaeftigt = () => S || ansicht !== 'start' || document.hidden || blattOffen() || /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '');
+  if (beschaeftigt() || !ich.name) return;
+  const code = nachholen;
+  try { await server.lesen(code, ich.id, 0, 0); } catch { return; }
+  if (nachholen === code && !beschaeftigt()) anTisch(code, false);
+}
+
 async function geheAnTisch(code, neu) {
   beendeSitzung();
+  nachholen = '';
   meldung('');
   const s = new OnlineSitzung({ code, ich, server, tempo: TEST && TEST.takt ? TEST.takt : 1 });
   S = s;
@@ -222,9 +330,12 @@ async function geheAnTisch(code, neu) {
     }
   } catch (e) {
     beendeSitzung();
+    const wartetAufNetz = e instanceof Netzfehler && !neu;
+    if (wartetAufNetz) merkeFuerSpaeter(code);
     zeigeAnsicht('start');
     renderStart();
-    meldung(e instanceof Netzfehler ? 'Keine Verbindung zum Server. Zusammen spielen geht nur mit Internet, das Training auch ohne.' : `Das hat nicht geklappt: ${e.message}`);
+    if (wartetAufNetz) meldung('Keine Verbindung. Sobald du Internet hast, geht es von selbst an den Tisch. Gegen Bots kannst du auch jetzt spielen.');
+    else meldung(e instanceof Netzfehler ? 'Keine Verbindung zum Server. Zusammen spielen geht nur mit Internet, gegen Bots auch ohne.' : `Das hat nicht geklappt: ${e.message}`);
     return;
   }
   if (S !== s) return;
@@ -247,20 +358,62 @@ async function geheAnTisch(code, neu) {
   if (S === s) zeigeNachStand();
 }
 
-function starteTraining() {
+/**
+ * Allein gegen Bots (im Code von Anfang an „Training“). neu: ein neues Spiel mit der eingestellten Stufe und
+ * Zahl der Bots; sonst geht das angefangene weiter, so wie es war.
+ */
+function starteTraining(neu) {
   beendeSitzung();
+  nachholen = '';
+  schliesse();
   meldung('');
   const s = new TrainingSitzung({
     ich: { id: ich.id, name: 'Du' },
     speicher: { lies: () => speicher.lies('tutto.training'), schreib: (d) => speicher.schreib('tutto.training', d) },
+    stufe: einst.stufe, bots: einst.bots,
   });
   S = s;
   verdrahte(s);
   speicher.schreib('tutto.ort', 'training');
   if (!history.state || !history.state.tutto) history.pushState({ tutto: 'training' }, '');
   zeigeAnsicht('spiel');
+  tisch.zeige(s, H, { neu: !!neu });
+  if (neu) s.neuesSpiel(); else s.start();
+}
+
+/**
+ * Die geführte erste Runde (js/tutorial.js). Nichts davon wird gemerkt; neu laden führt dorthin, wo man vorher war.
+ * Aus der Lobby heraus läuft der Tisch im Hintergrund weiter (wartet): Die anderen sehen einen weiter dort sitzen,
+ * und startet die Partie, holt die App einen zurück.
+ */
+function starteTutorial() {
+  if (S && S.art === 'online' && S.stand && S.stand.phase === 'lobby' && ansicht === 'lobby') { wartet = S; S = null; } else beendeSitzung();
+  nachholen = '';
+  schliesse();
+  meldung('');
+  const s = new TutorialSitzung({ ich: { id: ich.id, name: 'Du' }, ablauf: ABLAUF });
+  S = s;
+  verdrahte(s);
+  if (!wartet) speicher.schreib('tutto.ort', 'start');
+  if (!history.state || !history.state.tutto) history.pushState({ tutto: 'tutorial' }, '');
+  zeigeAnsicht('spiel');
   tisch.zeige(s, H);
   s.start();
+}
+
+/** Aus dem Tutorial zurück an den Tisch, der so lange gewartet hat: in die Lobby oder gleich in die Partie. */
+function zurueckAnTisch() {
+  const s = wartet;
+  wartet = null;
+  S.ende();
+  tisch.verbirg();
+  S = s;
+  schliesse();
+  umbenennen = false;
+  const lobby = s.stand.phase === 'lobby';
+  if (!lobby) ansicht = 'lobby';               // damit der Tisch hereinkommt wie aus der Lobby
+  zeigeAnsicht(lobby ? 'lobby' : 'spiel');
+  if (lobby) renderLobby(); else tisch.zeige(s, H);
 }
 
 async function verlassen() {
@@ -273,17 +426,49 @@ async function verlassen() {
   zurStartseite();
 }
 
-async function teilen(linkEl) {
-  if (!S || S.art !== 'online') return;
-  const url = einladung(S.code, location.href);
-  if (linkEl) { linkEl.hidden = false; linkEl.textContent = url; }
-  if (navigator.share) {
-    try { await navigator.share({ title: 'Tutto', text: 'Komm an meinen Tutto-Tisch:', url }); return; } catch (e) {
-      if (e && e.name === 'AbortError') return;
-    }
+// ---------- Freunde einladen ----------
+
+// Tobi, 30.12.2026: „Lass mal in die app noch ne Knopf einbauen "Einen Freund einladen" oder so mit dem sie ihre
+// Freunde per WhatsApp einladen können.“ Ein Blatt, zwei Fälle: Sitzt man an einem Tisch (Lobby oder Partie),
+// geht der Link dieses Tischs hinaus – wer ihn antippt, sitzt mit am Tisch. Von der Startseite aus geht die
+// Adresse der App hinaus. WhatsApp bekommt den fertigen Text über wa.me (README „Freunde einladen“); „Anders
+// teilen“ nimmt das Teilen-Menü des Handys, „Link kopieren“ geht immer, auch ohne Netz.
+const appAdresse = () => location.href.split('#')[0].split('?')[0];
+function einladungJetzt() {
+  if (S && S.art === 'online') {
+    return {
+      titel: 'Freunde einladen', url: einladung(S.code, location.href),
+      text: 'Komm an meinen Tutto-Tisch. Einfach antippen und mitspielen:',
+      wozu: 'Wer den Link antippt, sitzt gleich mit an diesem Tisch.',
+    };
   }
-  try { await navigator.clipboard.writeText(url); toast('Einladung kopiert. Füg sie in eine Nachricht ein.'); } catch { toast('Schick den Link, der jetzt unter dem Knopf steht.'); }
+  return {
+    titel: 'Freunde einladen', url: appAdresse(),
+    text: 'Lust auf eine Runde Tutto? Das Würfelspiel läuft direkt im Handy, ohne Anmeldung:',
+    wozu: 'Das schickt die App weiter. Wollt ihr zusammen spielen, mach danach einen Tisch auf und lade von dort ein – dann landen deine Freunde gleich an deinem Tisch.',
+  };
 }
+beiBlatt('blatt-einladen', () => {
+  const e = einladungJetzt();
+  $('einladen-h').textContent = e.titel;
+  $('einladen-wozu').textContent = e.wozu;
+  $('einladen-text').textContent = e.text;
+  $('einladen-link').textContent = e.url;
+  $('einladen-whatsapp').href = `https://wa.me/?text=${encodeURIComponent(`${e.text} ${e.url}`)}`;
+  $('einladen-teilen').hidden = !navigator.share;
+});
+$('einladen-whatsapp').addEventListener('click', () => { setTimeout(schliesse, 300); });
+$('einladen-teilen').addEventListener('click', async () => {
+  const e = einladungJetzt();
+  try { await navigator.share({ title: 'Tutto', text: e.text, url: e.url }); schliesse(); } catch (err) {
+    if (!err || err.name !== 'AbortError') toast('Teilen geht hier nicht. Nimm „Link kopieren“.');
+  }
+});
+$('einladen-kopieren').addEventListener('click', async () => {
+  const e = einladungJetzt();
+  try { await navigator.clipboard.writeText(e.url); schliesse(); toast('Link kopiert. Füg ihn in eine Nachricht ein.'); } catch { toast('Kopieren geht hier nicht. Halt den Link oben gedrückt.'); }
+});
+$('einladen-knopf').addEventListener('click', () => oeffne('blatt-einladen'));
 
 // ---------- Lobby ----------
 
@@ -305,30 +490,37 @@ function renderLobby() {
   if (document.activeElement !== $('lobby-name')) $('lobby-name').value = sitzt ? st.plaetze[l.platz].name : ich.name;
 
   const liste = $('lobby-plaetze');
+  const lobbyKennt = new Set((liste.dataset.wer || '').split(' ').filter(Boolean));
+  liste.dataset.wer = st.plaetze.map((p) => p.id).join(' ');
   liste.textContent = '';
   st.plaetze.forEach((p, i) => {
     const li = document.createElement('li');
     const weg = p.art === 'mensch' && !S.istDa(p.id);
     li.dataset.weg = String(weg);
-    li.innerHTML = '<i class="punkt"></i><span class="wer"><b></b><small></small></span>';
-    li.querySelector('.punkt').style.setProperty('--farbe', `var(--p${i})`);
+    li.innerHTML = '<span class="wer"><b></b><small></small></span>';
+    li.prepend(avatar(p, i));
+    // Wer gerade erst dazugekommen ist, springt an seinen Platz.
+    if (lobbyKennt.size && !lobbyKennt.has(p.id)) li.classList.add('neu');
     li.querySelector('b').textContent = p.name;
     const info = [];
     if (i === l.platz) info.push('du');
     if (p.chef) info.push('Gastgeber');
-    if (p.art === 'bot') info.push('Bot');
+    if (p.art === 'bot') info.push(`Bot, spielt ${STUFEN_NAME[stufeVon(p)].toLowerCase()}`);
     else if (weg) info.push('gerade nicht da');
     if (p.siege) info.push(`${p.siege} ${p.siege === 1 ? 'Sieg' : 'Siege'}`);
     li.querySelector('small').textContent = info.join(' · ');
     const k = document.createElement('button');
     k.type = 'button'; k.className = 'textknopf';
-    if (i === l.platz) { k.textContent = 'Umbenennen'; k.dataset.was = 'umbenennen'; li.appendChild(k); } else if (l.chef) { k.textContent = 'Entfernen'; k.dataset.was = 'entfernen'; k.dataset.platz = String(i); li.appendChild(k); }
+    if (i === l.platz) { k.textContent = 'Umbenennen'; k.dataset.was = 'umbenennen'; li.appendChild(k); }
+    // Der Gastgeber stellt einen Bot über ein Blatt ein (Stufe, vom Tisch nehmen); Menschen nimmt er direkt weg.
+    else if (l.chef && p.art === 'bot') { k.textContent = 'Ändern'; k.dataset.was = 'stufe'; k.dataset.platz = String(i); k.setAttribute('aria-label', `${p.name} ändern`); li.appendChild(k); }
+    else if (l.chef) { k.textContent = 'Entfernen'; k.dataset.was = 'entfernen'; k.dataset.platz = String(i); li.appendChild(k); }
     liste.appendChild(li);
   });
   if (n < MAX_PLAETZE) {
     const li = document.createElement('li');
-    li.innerHTML = '<span class="leer"></span>';
-    li.querySelector('.leer').textContent = n === MAX_PLAETZE - 1 ? 'Noch ein Platz frei.' : `Noch ${MAX_PLAETZE - n} Plätze frei.`;
+    li.innerHTML = '<i class="avatar leer" aria-hidden="true"></i><span class="leer frei"></span>';
+    li.querySelector('.frei').textContent = n === MAX_PLAETZE - 1 ? 'Noch ein Platz frei.' : `Noch ${MAX_PLAETZE - n} Plätze frei.`;
     liste.appendChild(li);
   }
   $('lobby-bot').hidden = !l.chef;
@@ -341,6 +533,9 @@ function renderLobby() {
   else if (kommt) hinweis = 'Einen Moment, du setzt dich an den Tisch.';
   $('lobby-hinweis').textContent = hinweis;
   $('lobby-verlassen').hidden = !sitzt;
+  // Wer noch nie gespielt hat, kann beim Warten das Tutorial spielen.
+  $('lobby-neu').hidden = !sitzt || !kenntTuttoNicht();
+  $('lobby-neu-text').textContent = l.chef ? 'Die erste Runde spielst du geführt. Dein Tisch bleibt so lange offen.' : 'Die erste Runde spielst du geführt. Startet das Spiel, holt dich die App zurück an den Tisch.';
 }
 
 const lobbyTu = (a) => S.tu(a).catch((e) => toast(e.message));
@@ -349,7 +544,47 @@ $('lobby-plaetze').addEventListener('click', (ev) => {
   const k = ev.target.closest('[data-was]');
   if (!k || !S) return;
   if (k.dataset.was === 'entfernen') lobbyTu({ art: 'entfernen', platz: Number(k.dataset.platz) });
+  else if (k.dataset.was === 'stufe') { stufePlatz = Number(k.dataset.platz); oeffne('blatt-stufe'); }
   else { umbenennen = !umbenennen; renderLobby(); if (umbenennen) $('lobby-name').focus(); }
+});
+
+// Ein Bot am Tisch: wie stark er spielt, oder weg mit ihm. Nur der Gastgeber, nur in der Lobby.
+let stufePlatz = -1;
+const STUFEN_TEXT = {
+  leicht: 'Zockt viel zu lange und würfelt sich oft um seine Punkte.',
+  mittel: 'Spielt ordentlich, riskiert aber gern etwas zu viel.',
+  schwer: 'Rechnet jede Entscheidung durch und macht kaum Fehler.',
+};
+/** Die drei Stufen als Auswahl. aktiv: die gerade gewählte. */
+function zeigeStufen(el, aktiv) {
+  el.textContent = '';
+  for (const st of BOT_STUFEN) {
+    const k = document.createElement('button');
+    k.type = 'button'; k.className = 'stufe'; k.dataset.stufe = st;
+    k.setAttribute('role', 'radio'); k.setAttribute('aria-checked', String(st === aktiv));
+    // Ein, zwei, drei Augen: Je mehr, desto stärker.
+    k.innerHTML = `${wuerfelSVG(BOT_STUFEN.indexOf(st) + 1)}<b></b><small></small>`;
+    k.querySelector('b').textContent = STUFEN_NAME[st];
+    k.querySelector('small').textContent = STUFEN_TEXT[st];
+    el.appendChild(k);
+  }
+}
+beiBlatt('blatt-stufe', () => {
+  const p = S && S.stand ? S.stand.plaetze[stufePlatz] : null;
+  if (!p || p.art !== 'bot') { setTimeout(schliesse, 0); return; }
+  $('stufe-h').textContent = p.name;
+  zeigeStufen($('stufe-stufen'), stufeVon(p));
+});
+$('stufe-stufen').addEventListener('click', (ev) => {
+  const k = ev.target.closest('[data-stufe]');
+  if (!k || !S) return;
+  schliesse();
+  lobbyTu({ art: 'stufe', platz: stufePlatz, stufe: k.dataset.stufe });
+});
+$('stufe-entfernen').addEventListener('click', () => {
+  if (!S) return;
+  schliesse();
+  lobbyTu({ art: 'entfernen', platz: stufePlatz });
 });
 $('lobby-beitreten-form').addEventListener('submit', async (ev) => {
   ev.preventDefault();
@@ -364,7 +599,7 @@ $('lobby-beitreten-form').addEventListener('submit', async (ev) => {
   if (geklappt && dazu) melden.tu('tisch_dazu');
   if (S && ansicht === 'lobby') renderLobby();
 });
-$('lobby-einladen').addEventListener('click', () => teilen($('lobby-link')));
+$('lobby-einladen').addEventListener('click', () => oeffne('blatt-einladen'));
 $('lobby-bot').addEventListener('click', () => lobbyTu({ art: 'bot' }));
 $('lobby-start').addEventListener('click', () => lobbyTu({ art: 'start' }));
 $('lobby-verlassen').addEventListener('click', verlassen);
@@ -377,7 +612,7 @@ $('name').addEventListener('input', () => { merkeName($('name').value); });
 $('name').addEventListener('change', () => { $('name').value = merkeName($('name').value); });
 // Das Feld bleibt stehen, bis die Startseite das nächste Mal gezeichnet wird: Würde es beim Verlassen sofort
 // zur Zeile, rutschte der Knopf darunter genau in dem Moment weg, in dem man ihn antippt.
-$('name').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') $('name').blur(); });
+$('name').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { $('name').blur(); if (eingeladen) $('start-zurueck-knopf').click(); } });
 $('name-aendern').addEventListener('click', () => { renderName(true); $('name').focus(); $('name').select(); });
 function nameOderBitte() {
   const name = merkeName($('name').value);
@@ -408,17 +643,94 @@ $('start-zurueck-knopf').addEventListener('click', () => {
   const t = speicher.lies('tutto.tisch');
   if (t && t.code) anTisch(t.code, false);
 });
-$('start-vergessen').addEventListener('click', () => { speicher.weg('tutto.tisch'); renderStart(); });
-$('training-knopf').addEventListener('click', starteTraining);
+$('start-vergessen').addEventListener('click', () => {
+  if (eingeladen) eingeladen = ''; else speicher.weg('tutto.tisch');
+  nachholen = '';
+  meldung('');
+  renderStart();
+});
+
+// ---------- Gegen Bots ----------
+
+// Tobi, 30.12.2026: „Und man soll natürlich auch gegen bots auf verschiedener schwierigkeitsstufe usw spielen
+// können.“ Ein Blatt für beides: wie stark die Bots spielen (js/bot.js) und wie viele es sind. Es geht von der
+// Startseite auf und aus dem Menü eines laufenden Spiels. Was man wählt, merkt sich das Gerät (tutto.einst).
+function renderBots() {
+  zeigeStufen($('bots-stufen'), einst.stufe);
+  for (const k of document.querySelectorAll('[data-bots]')) k.setAttribute('aria-pressed', String(Number(k.dataset.bots) === einst.bots));
+  const tr = laufendesTraining();
+  $('bots-weiter').hidden = !tr || ansicht === 'spiel';
+  if (tr) $('bots-weiter-klein').textContent = `Runde ${tr.runde} gegen ${gegnerText(tr)}`;
+  // Ohne angefangenes Spiel ist „Spiel starten“ der eine große Knopf; sonst steht er als zweiter darunter.
+  $('bots-start').textContent = tr ? 'Neues Spiel' : 'Spiel starten';
+  $('bots-start').classList.toggle('haupt', !tr || ansicht === 'spiel');
+  $('bots-frage').hidden = !tr;
+  $('bots-coach').hidden = !beiTobi() || einst.bots !== 1;
+}
+beiBlatt('blatt-bots', renderBots);
+$('bots-stufen').addEventListener('click', (ev) => {
+  const k = ev.target.closest('[data-stufe]');
+  if (!k) return;
+  einst.stufe = k.dataset.stufe;
+  speicher.schreib('tutto.einst', einst);
+  renderBots();
+});
+for (const k of document.querySelectorAll('[data-bots]')) {
+  k.addEventListener('click', () => { einst.bots = Number(k.dataset.bots); speicher.schreib('tutto.einst', einst); renderBots(); });
+}
+$('bots-knopf').addEventListener('click', () => oeffne('blatt-bots'));
+$('bots-weiter').addEventListener('click', () => starteTraining(false));
+$('bots-start').addEventListener('click', () => starteTraining(true));
+
+// ---------- Tutorial ----------
+
+$('tutorial-knopf').addEventListener('click', starteTutorial);
+$('start-neu-knopf').addEventListener('click', starteTutorial);
+$('start-neu-weg').addEventListener('click', () => { speicher.schreib('tutto.tutorial', 'weg'); renderStart(); });
+$('lobby-neu-knopf').addEventListener('click', starteTutorial);
+$('lobby-neu-weg').addEventListener('click', () => { speicher.schreib('tutto.tutorial', 'weg'); renderLobby(); });
+
+// ---------- Der Becher auf der Startseite ----------
+
+// Sechs echte Würfel statt eines Bildes: Antippen würfelt, und die Zeile darunter sagt, was in diesem Wurf
+// zählt – dieselbe Rechnung wie am Tisch (js/logik.js). Hat mit dem Zufall der Partien nichts zu tun.
+let becherUhr = 0;
+function wuerfleBecher() {
+  const becher = $('becher');
+  if (becher.classList.contains('rollt')) return;
+  const wurf = Array.from({ length: 6 }, () => 1 + Math.floor(Math.random() * 6));
+  const alle = auswahlen(wurf);
+  const beste = alle.length ? alle[alle.length - 1] : null;
+  const zaehlt = beste ? positionenFuer(wurf, beste) : [];
+  const zeige = () => {
+    becher.classList.remove('rollt');
+    becher.classList.add('gewuerfelt');
+    becher.innerHTML = wurf.map((a, i) => wuerfelSVG(a, zaehlt.includes(i) ? 'zaehlt' : '')).join('');
+    let satz;
+    if (!beste) satz = 'Niete: Kein Würfel zählt. Am Tisch wären die Punkte des Zugs jetzt weg.';
+    else if (beste.k === 6) satz = `Tutto! Alle sechs zählen, das sind ${zahlDE(beste.pts)} Punkte.`;
+    else satz = `Hier ${beste.k === 1 ? 'zählt' : 'zählen'} ${auswahlText({ karte: '200' }, beste, null)}: ${zahlDE(beste.pts)} Punkte.`;
+    $('marke-zeile').textContent = satz;
+  };
+  if (ruhig()) { zeige(); return; }
+  becher.classList.remove('gewuerfelt');
+  becher.classList.add('rollt');
+  rolleAugen(() => (becher.classList.contains('rollt') ? becher.querySelectorAll('use') : []));
+  clearTimeout(becherUhr);
+  becherUhr = setTimeout(zeige, 520);
+  if (einst.vib !== 'aus' && navigator.vibrate) { try { navigator.vibrate(12); } catch { /* egal */ } }
+}
+$('becher').addEventListener('click', wuerfleBecher);
 
 /**
  * Eine Einladung steht hinter dem # der Adresse (…#tisch=abcd-efgh-jkmn). Sie wird gleich herausgenommen, damit
- * sie nicht liegen bleibt. #training kommt vom Kurzbefehl am App-Symbol (langer Druck) und startet das Training.
+ * sie nicht liegen bleibt. #training kommt vom Kurzbefehl am App-Symbol (langer Druck) und führt an den Tisch
+ * gegen Bots: Ein angefangenes Spiel geht weiter, sonst beginnt eins mit der gemerkten Stufe.
  */
 function einladungAusAdresse() {
   if (location.hash === '#training') {
     history.replaceState(history.state, '', location.pathname + location.search);
-    starteTraining();
+    starteTraining(false);
     return true;
   }
   const code = /tisch=/.test(location.hash) ? codeAus(location.hash) : '';
@@ -429,7 +741,11 @@ function einladungAusAdresse() {
   return true;
 }
 window.addEventListener('hashchange', einladungAusAdresse);
-window.addEventListener('popstate', () => { if (ansicht !== 'start') zurStartseite(); });
+window.addEventListener('popstate', () => {
+  // Zurück aus dem Tutorial, das aus der Lobby gestartet wurde: wieder in die Lobby.
+  if (wartet) { history.pushState({ tutto: 'tisch' }, ''); H.tutorialVorbei('weg'); return; }
+  if (ansicht !== 'start') zurStartseite();
+});
 
 // ---------- Rund ums Gerät ----------
 
@@ -445,10 +761,10 @@ async function wachBleiben() {
   } catch { wachSperre = null; }
 }
 document.addEventListener('visibilitychange', () => {
-  if (S) S.schlafen(document.hidden);
+  for (const s of [S, wartet]) if (s) s.schlafen(document.hidden);
   wachBleiben();
 });
-window.addEventListener('online', () => { if (S && S.wecke) S.wecke(); });
+window.addEventListener('online', () => { for (const s of [S, wartet]) if (s && s.wecke) s.wecke(); holeNach(); });
 
 // Als App aufs Handy. Läuft die Seite im Browser, bietet die Startseite oben das Installieren an (ein schmales
 // Band; nach „Später“ nur noch ein Textknopf unten) und die Lobby einen Textknopf. Wo der Browser es selbst kann
@@ -524,6 +840,9 @@ function renderTobi() {
 }
 function frageWennFrei() {
   if (gefragt || !melden.sollFragen() || eingeladen || ansicht === 'spiel' || blattOffen()) return;
+  // Wer die App zum ersten Mal öffnet und noch keinen Namen hat, soll erst ankommen: Ihn fragt sie beim
+  // nächsten Mal oder sobald er an einem Tisch sitzt. Bis zur Antwort geht ohnehin nichts mit Namen hinaus.
+  if (erstesMal && !ich.name) return;
   gefragt = true;
   renderTobi();
   oeffne('blatt-tobi');
@@ -567,6 +886,7 @@ if (TEST) TEST.zufall = setzeZufall;
 
 // ---------- Los ----------
 
+leisteFaerben();
 if (ich.name) speicherBehalten();
 melden.start({ fassung: FASSUNG, alsApp: laeuftAlsApp, name: () => ich.name, tobi: beiTobi });
 renderStart();
@@ -575,5 +895,5 @@ if (!einladungAusAdresse()) {
   const ort = speicher.lies('tutto.ort');
   const t = speicher.lies('tutto.tisch');
   if (ort === 'tisch' && t && t.code && ich.name) anTisch(t.code, false);
-  else if (ort === 'training') starteTraining();
+  else if (ort === 'training') starteTraining(false);
 }

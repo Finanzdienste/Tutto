@@ -1,19 +1,48 @@
 /*
- * Der Bot: spielt nach der Rechnung des Solvers.
+ * Der Bot, in drei Stufen (Tobi, 30.12.2026: „man soll natürlich auch gegen bots auf verschiedener
+ * schwierigkeitsstufe usw spielen können“).
  *
- * Zu zweit und mit „jedes Mal neu gemischt“ (so läuft das Training) ist das exakt die beste Spielweise.
- * Am Tisch mit mehr Plätzen gibt es keine fertige Tabelle – dort rechnet der Bot so, als spielte er nur
- * gegen den Stärksten der anderen:
- *  - Solange niemand 6.000 hat, zählt die Gewinnchance aus der Tabelle für zwei gegen den höchsten
- *    fremden Stand.
- *  - Schreibt er selbst 6.000 auf oder ist es schon sein letzter Zug, zählt, wie wahrscheinlich keiner
- *    der Plätze nach ihm seinen Stand noch überholt (jeder für sich mit der Schlusszug-Tabelle).
- * Für zwei Plätze kommt dabei genau die Rechnung aus js/logik.js heraus (tests/test-bot.mjs vergleicht).
+ * Schwer spielt nach der Rechnung des Solvers.
+ *   Zu zweit und mit „jedes Mal neu gemischt“ (so läuft das Spiel allein) ist das exakt die beste Spielweise.
+ *   Am Tisch mit mehr Plätzen gibt es keine fertige Tabelle – dort rechnet der Bot so, als spielte er nur
+ *   gegen den Stärksten der anderen:
+ *    - Solange niemand 6.000 hat, zählt die Gewinnchance aus der Tabelle für zwei gegen den höchsten
+ *      fremden Stand.
+ *    - Schreibt er selbst 6.000 auf oder ist es schon sein letzter Zug, zählt, wie wahrscheinlich keiner
+ *      der Plätze nach ihm seinen Stand noch überholt (jeder für sich mit der Schlusszug-Tabelle).
+ *   Für zwei Plätze kommt dabei genau die Rechnung aus js/logik.js heraus (tests/test-bot.mjs vergleicht).
+ *
+ * Leicht und Mittel zocken. Sie rechnen denselben Zug, aber nicht auf die Gewinnchance, sondern auf einen
+ * „Nutzen“ der Punkte im Zug: Punkte hoch g. Bei g = 1 wäre das der reine Punkteschnitt (der ist in diesem
+ * Spiel fast so gut wie der Solver); je größer g, desto mehr zählt der große Wurf und desto weniger die
+ * sicheren Punkte – der Bot würfelt zu lange weiter und zieht nach einem Tutto zu oft eine neue Karte. Das
+ * ist der Fehler, der in Tutto wirklich Partien kostet: Zu vorsichtig zu spielen kostet kaum etwas
+ * (g = 0,3: 45 % gegen den Punkteschnitt), zu gierig viel (README „Bots“, gemessen mit werkzeug/stufen.mjs).
+ *   Mittel  g = 1,8   gewinnt gegen Schwer etwa vier von zehn Partien
+ *   Leicht  g = 3     gewinnt gegen Schwer etwa jede vierte
+ * Am Ziel rechnen alle richtig: im letzten Zug und sobald Aufhören 6.000 Punkte brächte, entscheidet auch
+ * Leicht nach der Gewinnchance – niemand würfelt weiter, wenn er gerade gewonnen hat.
  */
 import { SCHLUSS } from './daten.js';
 import { ZIEL, EXTRA, STUFEN, SCHLUSS_MAX, I_MAX, zugRechnung, gewinnchance } from './logik.js';
-import { lageAus, botWahl } from './coach.js';
-import { folgende, istLetzterZug, zieheKarte, entscheide } from './spiel.js';
+import { lageAus, botWahl, moeglichkeiten, besteMoeglichkeit, positionenDer } from './coach.js';
+import { folgende, istLetzterZug, zieheKarte, entscheide, ZIEL_PUNKTE } from './spiel.js';
+
+/** Wie gern eine Stufe zockt (siehe oben). Schwer steht nicht darin: Es rechnet mit der Gewinnchance. */
+export const ZOCKEN = { leicht: 3, mittel: 1.8 };
+
+const nutzenTabellen = {};
+/** Die Zug-Rechnung auf „Punkte hoch g“ (zwischen 0 und 1), einmal je Stufe gerechnet. */
+export function nutzenRechnung(g) {
+  const key = String(g);
+  if (!nutzenTabellen[key]) {
+    const u = (schritte) => (schritte / I_MAX) ** g;
+    const st = new Float64Array(I_MAX + 1);
+    for (let i = 0; i <= I_MAX; i++) st[i] = u(i);
+    nutzenTabellen[key] = zugRechnung({ I: I_MAX, mmax: 1, nxt: [0], pleite: [0], stopp: [st], sieg: u(ZIEL) });
+  }
+  return nutzenTabellen[key];
+}
 
 /** Die Stände (50er-Schritte) nach 0, 1, 2 … geglückten Plus/Minus-Tuttos von ich. */
 function stufen(stand, ich) {
@@ -84,16 +113,29 @@ export function neuerBot() {
     if (k !== key) { dp = mehrRechnung(s.stand.map((p) => p / 50), s.dran, nach, istLetzterZug(s)); key = k; }
     return dp;
   };
+  /** Was der Bot der Stufe stufe ('leicht' | 'mittel' | alles andere: schwer) in der Lage s tut. */
+  const wahl = (s, stufe) => {
+    const lage = lageAus(s);
+    const g = ZOCKEN[stufe];
+    if (g && !istLetzterZug(s)) {
+      const liste = moeglichkeiten(lage, nutzenRechnung(g));
+      const amZiel = liste.some((o) => o.aktion === 'stopp' && s.stand[s.dran] + o.stand >= ZIEL_PUNKTE);
+      if (!amZiel) {
+        const o = besteMoeglichkeit(liste);
+        return { positionen: positionenDer(lage, o), aktion: o.aktion, moeglichkeit: o };
+      }
+    }
+    return botWahl(lage, rechnung(s));
+  };
   return {
     rechnung,
-    /** Was der Bot in der Lage s tut: {positionen, aktion}. */
-    wahl: (s) => botWahl(lageAus(s), rechnung(s)),
+    wahl,
     /** Spielt den ganzen Zug dessen, der dran ist, und hängt die Bilder an. */
-    zug(s, bilder, vorgabe) {
+    zug(s, bilder, vorgabe, stufe) {
       const platz = s.dran, nr = s.zugNr;
       let r = zieheKarte(s, bilder, vorgabe);
       while (r.ok && !s.ende && s.dran === platz && s.zugNr === nr && s.zug.phase === 'wahl') {
-        const w = botWahl(lageAus(s), rechnung(s));
+        const w = wahl(s, stufe);
         r = entscheide(s, w.positionen, w.aktion, bilder, vorgabe);
       }
       return r;

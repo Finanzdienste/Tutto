@@ -16,7 +16,7 @@
  * js/app.js (tests/test-app.mjs vergleicht beide und prüft, dass in SHELL nichts fehlt).
  */
 
-const VERSION = 't3';
+const VERSION = 't4';
 const CACHE = `tutto-${VERSION}`;
 
 const SHELL = [
@@ -36,6 +36,7 @@ const SHELL = [
   './js/spiel.js',
   './js/spieltisch.js',
   './js/tisch.js',
+  './js/tutorial.js',
   './schrift/bricolage-grotesque-latin.woff2',
   './schrift/atkinson-hyperlegible-latin-400.woff2',
   './schrift/atkinson-hyperlegible-latin-700.woff2',

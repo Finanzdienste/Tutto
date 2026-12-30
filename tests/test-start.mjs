@@ -1,14 +1,16 @@
 /*
  * Die Startseite als App: Der Name wird einmal eingetragen und bleibt (Tobi, 30.12.2026: „Wenn man einmal nen
  * Namen ausgewählt hat soll sich die app den natürlich merken“), und die Seite bietet an, sich als App
- * installieren zu lassen („es soll Sone richtige app sein die man sich aufs Handy lädt“). Dazu der Kurzbefehl
- * am App-Symbol, der gleich ins Training führt.
+ * installieren zu lassen („es soll Sone richtige app sein die man sich aufs Handy lädt“). Dazu, was die
+ * Startseite sonst noch anbietet: „Neu bei Tutto?“, der Becher mit den sechs Würfeln, und der Kurzbefehl am
+ * App-Symbol, der gleich zum Spiel gegen Bots führt.
  *
  * Den Dialog des Browsers gibt es im Test nicht – das Ereignis beforeinstallprompt wird nachgestellt.
  */
 import { check, gleich, fertig } from './pruefen.mjs';
-import { starteBrowser, starteServer, handy, APP_URL, text, UA, imTraining } from './browser.mjs';
+import { starteBrowser, starteServer, handy, APP_URL, text, UA, imTraining, einladungsLink } from './browser.mjs';
 import { neueDatenbank } from './datenbank.mjs';
+import { auswahlen } from '../js/logik.js';
 
 const D = await neueDatenbank();
 const server = await starteServer();
@@ -39,6 +41,10 @@ await tobi.ctx.addInitScript(() => {
   if (navigator.storage) navigator.storage.persist = () => { window.__behalten++; return Promise.resolve(true); };
 });
 await T.goto(APP_URL);
+check('neu hier: „Neu bei Tutto?“ steht da, und die Leiste des Handys hat die Farbe des Filzes', await sichtbar(T, '#start-neu') && await T.evaluate(() => {
+  const filz = window.getComputedStyle(document.documentElement).getPropertyValue('--filz').trim();
+  return !!filz && [...document.querySelectorAll('meta[name="theme-color"]')].every((m) => m.content === filz);
+}));
 check('ohne Namen gibt es nichts zu behalten', await T.evaluate(() => window.__behalten === 0));
 check('neues Handy: Feld für den Namen, noch keine Namenszeile', await sichtbar(T, '#name') && !(await sichtbar(T, '#name-zeile')) && /merkt ihn sich/.test(await text(T, '#name-feld')));
 await T.fill('#name', 'Tobi');
@@ -47,6 +53,7 @@ check('mit dem Namen bittet die App den Browser, den Speicher zu behalten', awai
 const kennung = (await gemerkt(T, 'tutto.ich')).id;
 await T.reload();
 check('auch beim nächsten Start', await T.evaluate(() => window.__behalten >= 1));
+check('mit Namen fragt die Startseite nicht mehr „Neu bei Tutto?“', !(await sichtbar(T, '#start-neu')) && await sichtbar(T, '#tutorial-knopf'));
 check('nach dem Neuladen: „Du spielst als Tobi“ statt eines leeren Felds', await sichtbar(T, '#name-zeile') && !(await sichtbar(T, '#name')) && (await text(T, '#name-zeile')).startsWith('Du spielst als Tobi'));
 const zweite = await tobi.ctx.newPage();
 await zweite.goto(APP_URL);
@@ -73,13 +80,12 @@ await T.fill('#name', 'Tobi');
 await T.click('#tisch-neu');
 await inLobby(T);
 await sitztAmTisch(T, 'Tobi');
+check('in der Lobby hat die Leiste des Handys die Farbe der Seite', await T.evaluate(() => {
+  const bg = window.getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+  return [...document.querySelectorAll('meta[name="theme-color"]')].every((m) => m.content === bg);
+}));
 check('mit gemerktem Namen sitzt man gleich am Tisch', (await plaetze(T)).join() === 'Tobi' && !(await sichtbar(T, '#lobby-beitreten')));
-const einladung = async (seite) => {
-  await seite.click('#lobby-einladen');
-  await seite.waitForSelector('#lobby-link:not([hidden])');
-  return (await seite.locator('#lobby-link').innerText()).trim();
-};
-const link1 = await einladung(T);
+const link1 = await einladungsLink(T);
 const kim = await handy(browser, { datenbank: D, ua: UA.android });
 const K = kim.seite;
 await K.goto(link1);
@@ -108,7 +114,7 @@ await T.waitForSelector('#s-start:not([hidden])');
 await T.click('#tisch-neu');
 await inLobby(T);
 await sitztAmTisch(T, 'Tobi');
-const link2 = await einladung(T);
+const link2 = await einladungsLink(T);
 check('ein neuer Tisch hat eine neue Einladung', link2 !== link1 && /#tisch=/.test(link2));
 // Mitschreiben, ob die Lobby auch nur für einen Augenblick nach dem Namen fragt.
 const merkeFragen = (seite) => seite.evaluate(() => {
@@ -207,6 +213,29 @@ await anderes.seite.keyboard.press('Escape');
 check('Escape schließt das Blatt', !(await sichtbar(anderes.seite, '#blatt-installieren')));
 
 // Läuft die Seite schon als App, bietet sie nichts an.
+// ---------- Der Becher: sechs Würfel zum Antippen ----------
+// Was die Startseite zu einem Wurf sagt, muss stimmen: Nachgerechnet wird mit denselben Regeln wie am Tisch.
+const wuerfe = { niete: 0, mit: 0, falsch: [] };
+for (let i = 0; i < 60; i++) {
+  await anderes.seite.click('#becher');
+  const b = await anderes.seite.evaluate(() => ({
+    augen: [...document.querySelectorAll('#becher use')].map((u) => Number(u.getAttribute('href').slice(2))),
+    zaehlt: [...document.querySelectorAll('#becher svg')].map((e) => e.classList.contains('zaehlt')),
+    satz: document.getElementById('marke-zeile').textContent,
+  }));
+  const beste = auswahlen(b.augen).at(-1) || null;
+  const anzahl = (a) => b.augen.filter((x) => x === a).length;
+  const soll = b.augen.map((a) => a === 1 || a === 5 || anzahl(a) >= 3);
+  // Von vier oder fünf gleichen (keine 1 oder 5) zählen nur drei.
+  const uebrig = [2, 3, 4, 6].reduce((n, a) => n + (anzahl(a) >= 3 && anzahl(a) < 6 ? anzahl(a) - 3 : 0), 0);
+  const stimmt = b.zaehlt.filter(Boolean).length === soll.filter(Boolean).length - uebrig && b.zaehlt.every((z, k) => !z || soll[k])
+    && (beste ? b.satz.includes(`${beste.pts.toLocaleString('de-DE')} Punkte`) && /zähl/.test(b.satz) : /^Niete/.test(b.satz));
+  if (!stimmt) wuerfe.falsch.push(b);
+  wuerfe[beste ? 'mit' : 'niete']++;
+}
+check('der Becher sagt zu jedem Wurf das Richtige (60 Würfe)', wuerfe.falsch.length === 0 && wuerfe.mit > 40, wuerfe);
+check('… auf 320 Pixeln, ohne überzustehen', (await breite(anderes.seite))[0] <= 320, await breite(anderes.seite));
+
 const app = await handy(browser, { datenbank: D, ua: UA.android, alsApp: true });
 const A = app.seite;
 await A.goto(APP_URL);
@@ -219,22 +248,22 @@ check('als App: auch in der Lobby kein Angebot', !(await sichtbar(A, '#lobby-ins
 await A.click('#lobby-verlassen');
 await A.waitForSelector('#s-start:not([hidden])');
 
-// ---------- Kurzbefehl am App-Symbol: Training ----------
+// ---------- Kurzbefehl am App-Symbol: gegen Bots ----------
 await A.goto(`${APP_URL}#training`);
 await A.waitForSelector('#s-spiel:not([hidden])');
 await A.waitForFunction(() => document.querySelectorAll('#tafel .spieler').length === 2);
-check('…/#training startet das Training, das # verschwindet aus der Adresse', await imTraining(A) && !A.url().includes('#'));
+check('…/#training führt zum Spiel gegen den Bot, das # verschwindet aus der Adresse', await imTraining(A) && !A.url().includes('#'));
 await A.goBack();
 await A.waitForSelector('#s-start:not([hidden])');
 check('zurück: Startseite, der Name steht noch da', (await text(A, '#name-anzeige')) === 'Lea');
 await A.evaluate(() => { location.hash = '#training'; });
 await A.waitForSelector('#s-spiel:not([hidden])');
 await A.waitForFunction(() => document.querySelectorAll('#tafel .spieler').length === 2);
-check('Kurzbefehl, während die App schon offen ist: auch ins Training', await imTraining(A) && !A.url().includes('#'));
+check('Kurzbefehl, während die App schon offen ist: geht auch', await imTraining(A) && !A.url().includes('#'));
 await A.reload();
 await A.waitForSelector('#s-spiel:not([hidden])');
 await A.waitForFunction(() => document.querySelectorAll('#tafel .spieler').length === 2);
-check('neu laden: weiter im Training', await imTraining(A));
+check('neu laden: weiter am selben Tisch', await imTraining(A));
 
 for (const [name, h] of [['Tobi', tobi], ['Kim', kim], ['iPhone', iphone], ['schmal', anderes], ['App', app]]) check(`kein Fehler in der Seite (${name})`, h.fehler.length === 0, h.fehler.slice(0, 3));
 

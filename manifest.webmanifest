@@ -1,14 +1,14 @@
 {
   "name": "Tutto – Würfelspiel für die Familie",
   "short_name": "Tutto",
-  "description": "Tutto zusammen spielen: jeder am eigenen Handy, freie Plätze übernehmen Bots. Dazu ein Training gegen den Bot, das ohne Internet läuft. Inoffizielle Umsetzung.",
+  "description": "Tutto zusammen spielen: jeder am eigenen Handy, freie Plätze übernehmen Bots. Oder allein gegen Bots in drei Stufen, auch ohne Internet. Mit Tutorial. Inoffizielle Umsetzung.",
   "id": "/Tutto/",
   "start_url": ".",
   "scope": ".",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#eef1f5",
-  "theme_color": "#2743c9",
+  "theme_color": "#233484",
   "lang": "de",
   "categories": ["games"],
   "icons": [
@@ -18,12 +18,13 @@
     { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
   ],
   "shortcuts": [
-    { "name": "Training gegen den Bot", "short_name": "Training", "url": "./#training", "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }] }
+    { "name": "Gegen Bots spielen", "short_name": "Gegen Bots", "url": "./#training", "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }] }
   ],
   "screenshots": [
     { "src": "bilder/tisch.png", "sizes": "720x1480", "type": "image/png", "form_factor": "narrow", "label": "Am Tisch: Karte, Würfel und der Stand aller Spieler" },
-    { "src": "bilder/lobby.png", "sizes": "720x1480", "type": "image/png", "form_factor": "narrow", "label": "Tisch aufmachen, Familie einladen, Bots dazusetzen" },
-    { "src": "bilder/training.png", "sizes": "720x1480", "type": "image/png", "form_factor": "narrow", "label": "Training: allein gegen den Bot, auch ohne Internet" },
-    { "src": "bilder/start.png", "sizes": "720x1480", "type": "image/png", "form_factor": "narrow", "label": "Zusammen spielen oder allein trainieren" }
+    { "src": "bilder/lobby.png", "sizes": "720x1480", "type": "image/png", "form_factor": "narrow", "label": "Tisch aufmachen, Freunde einladen, Bots dazusetzen" },
+    { "src": "bilder/bots.png", "sizes": "720x1480", "type": "image/png", "form_factor": "narrow", "label": "Allein gegen Bots in drei Stufen, auch ohne Internet" },
+    { "src": "bilder/tutorial.png", "sizes": "720x1480", "type": "image/png", "form_factor": "narrow", "label": "Tutorial: die erste Runde, geführt" },
+    { "src": "bilder/start.png", "sizes": "720x1480", "type": "image/png", "form_factor": "narrow", "label": "Zusammen spielen, gegen Bots oder erst einmal üben" }
   ]
 }

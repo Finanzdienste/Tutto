@@ -50,7 +50,7 @@ check('Manifest: alle Bilder im selben Format', new Set(bilder.map((b) => b.size
 check('die Bilder für den Dialog liegen nicht im Vorrat (die holt nur der Browser beim Installieren)', !shell.some((d) => d.startsWith('bilder/')));
 // Kurzbefehl am App-Symbol: führt in den eigenen Ordner, und die App versteht ihn.
 const kurz = manifest.shortcuts || [];
-check('Manifest: Kurzbefehl „Training“ zeigt auf …/#training, die App kennt ihn', kurz.length === 1 && kurz[0].url === './#training' && existsSync(new URL(kurz[0].icons[0].src, wurzel)) && app.includes("location.hash === '#training'"));
+check('Manifest: Der Kurzbefehl „Gegen Bots“ zeigt auf …/#training, die App kennt ihn', kurz.length === 1 && kurz[0].url === './#training' && existsSync(new URL(kurz[0].icons[0].src, wurzel)) && app.includes("location.hash === '#training'"));
 // Auf dem iPhone kommt das Symbol aus index.html, nicht aus dem Manifest.
 check('iPhone: Symbol und Vollbild stehen in index.html', /<link rel="apple-touch-icon" href="icon-180\.png">/.test(html) && /<meta name="apple-mobile-web-app-capable" content="yes">/.test(html) && /<link rel="manifest" href="manifest\.webmanifest">/.test(html));
 
@@ -80,6 +80,8 @@ for (const datei of [...module, 'index.html', 'css/tutto.css', 'sw.js']) {
     const erlaubt = url.startsWith('https://vjyohppohmvhhxgwouti.supabase.co') && datei === 'js/config.js'
       || url.startsWith('https://abacusspiele.de/') && datei === 'index.html'
       || url.startsWith('https://finanzdienste.github.io/Tutto/') && datei === 'index.html'
+      // Nur ein Link zum Antippen („Freunde einladen“), geladen wird von dort nichts.
+      || url.startsWith('https://wa.me/') && (datei === 'index.html' || datei === 'js/app.js')
       || url.startsWith('http://www.w3.org/2000/svg');
     if (!erlaubt) fremd.push(`${datei}: ${url}`);
   }

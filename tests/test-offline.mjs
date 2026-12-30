@@ -1,14 +1,16 @@
 /*
  * Ohne Netz: Nach dem ersten Besuch liegt die App im Vorrat des Service Workers. Dann wird der Server
  * abgeschaltet (Playwrights setOffline() schnitte die Anfragen des Service Workers nicht ab) – die App muss
- * trotzdem aufgehen, das Training muss laufen, und ein Online-Tisch muss in einem Satz sagen, dass er Netz
- * braucht. Der gemerkte Name steht ohne Netz da, der Kurzbefehl ins Training geht, und die Anleitung zum
- * Installieren auch. Dazu: Die App fragt außer dem Server der Online-Tische niemanden.
+ * trotzdem aufgehen: Das Tutorial geht durch, gegen Bots spielt es sich in jeder Stufe, die Einladung lässt sich
+ * kopieren, und ein Online-Tisch sagt in einem Satz, dass er Netz braucht. Der gemerkte Name steht ohne Netz da,
+ * der Kurzbefehl zum Spiel gegen Bots geht, und die Anleitung zum Installieren auch. Dazu: Die App fragt außer
+ * dem Server der Online-Tische niemanden.
  */
 import { readFileSync } from 'node:fs';
 import { check, gleich, fertig } from './pruefen.mjs';
-import { starteBrowser, handy, text, imTraining } from './browser.mjs';
+import { starteBrowser, handy, text, imTraining, gegenBots } from './browser.mjs';
 import { starte } from './server.mjs';
+import { SCHRITTE } from '../js/tutorial.js';
 
 const PORT = 8096, URL_APP = `http://127.0.0.1:${PORT}/`;
 const version = readFileSync(new URL('../sw.js', import.meta.url), 'utf8').match(/const VERSION = '([^']+)'/)[1];
@@ -48,28 +50,69 @@ await s.click('#installieren');
 check('ohne Netz: Die Anleitung zum Installieren geht auf', await s.locator('#blatt-installieren').isVisible() && await s.locator('#inst-android').isVisible());
 await s.click('#blatt-installieren [data-zu]');
 check('die Schrift kommt aus dem Vorrat', await s.evaluate(async () => { await document.fonts.ready; return document.fonts.check('800 20px "Bricolage Grotesque"') && document.fonts.check('16px "Atkinson Hyperlegible"'); }));
-await s.click('#training-knopf');
-await s.waitForFunction(() => !document.getElementById('s-spiel').hidden);
+
+// ---- Das Tutorial, ganz durch
+await s.click('#tutorial-knopf');
+await s.waitForSelector('#tutor:not([hidden])');
+for (const st of SCHRITTE) {
+  await s.waitForFunction((t) => document.getElementById('tutor-titel').textContent === t && !document.getElementById('tutor').classList.contains('wartet'), st.titel, { timeout: 10000 });
+  if (st.art === 'wahl') {
+    const fehlt = () => s.locator('#wurf .w.zeig');
+    while (await fehlt().count()) await fehlt().first().click();
+    await s.click(st.aktion === 'stopp' ? '#k-links' : '#k-rechts');
+  } else await s.click(st.art === 'ende' ? '#k-links' : '#k-rechts');
+}
+await s.waitForSelector('#s-start:not([hidden])');
+check('ohne Netz: Das Tutorial geht von Anfang bis Ende', await s.evaluate(() => localStorage.getItem('tutto.tutorial') === '"fertig"'));
+
+// ---- Freunde einladen: Das Blatt geht auf, der Link lässt sich kopieren
+await h.ctx.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: `http://127.0.0.1:${PORT}` });
+await s.click('#einladen-knopf');
+await s.waitForSelector('#blatt-einladen:not([hidden])');
+await s.click('#einladen-kopieren');
+await s.waitForSelector('#toast:not([hidden])');
+check('ohne Netz: Der Link zur App lässt sich kopieren', /Link kopiert/.test(await text(s, '#toast')) && (await s.evaluate(() => navigator.clipboard.readText())) === URL_APP);
+
+// ---- Gegen Bots: Jede Stufe rechnet auf dem Gerät. Zuletzt „Schwer“, da steht auch der Coach dabei.
+const spieleZuege = async (n) => {
+  let getan = 0;
+  for (let i = 0; i < 3000 && getan < n; i++) {
+    if (await s.locator('#blatt-ende').isVisible()) break;
+    if (await s.locator('#alle-knopf').isVisible()) { await s.click('#alle-knopf'); await s.click('#k-rechts'); getan++; } else await s.waitForTimeout(5);
+  }
+  return getan >= n || await s.locator('#blatt-ende').isVisible();
+};
+const zurStartseite = async () => {
+  if (await s.locator('#blatt-ende').isVisible()) await s.click('#blatt-ende [data-zu]');
+  await s.click('#menue-knopf'); await s.click('#menue-start'); await s.waitForSelector('#s-start:not([hidden])');
+};
+await gegenBots(s, { stufe: 'leicht', bots: 3 });
+check('ohne Netz: gegen drei Bots auf Leicht', (await s.locator('#tafel .spieler').count()) === 4 && await spieleZuege(4));
+await zurStartseite();
+await gegenBots(s, { stufe: 'mittel', bots: 2 });
+check('ohne Netz: gegen zwei Bots auf Mittel', (await s.locator('#tafel .spieler').count()) === 3 && await spieleZuege(4));
+await zurStartseite();
+await gegenBots(s, { stufe: 'schwer', bots: 1 });
 let entscheidungen = 0;
 for (let i = 0; i < 3000 && entscheidungen < 12; i++) {
   if (await s.locator('#blatt-ende').isVisible()) break;
   if (await s.locator('#alle-knopf').isVisible()) { await s.click('#alle-knopf'); await s.click('#k-rechts'); entscheidungen++; } else await s.waitForTimeout(5);
 }
-check('das Training läuft ohne Netz', entscheidungen >= 12 || await s.locator('#blatt-ende').isVisible(), entscheidungen);
+check('ohne Netz: gegen einen Bot auf Schwer', entscheidungen >= 12 || await s.locator('#blatt-ende').isVisible(), entscheidungen);
 check('der Coach urteilt ohne Netz', (await text(s, '#urteil-titel')) !== 'Coach');
 await s.reload();
 await s.waitForFunction(() => !document.getElementById('s-spiel').hidden);
-check('neu laden ohne Netz: zurück im Training, mit dem Coach', await imTraining(s) && await s.locator('#coach').isVisible());
+check('neu laden ohne Netz: zurück im Spiel gegen den Bot, mit dem Coach', await imTraining(s) && await s.locator('#coach').isVisible());
 await s.click('#menue-knopf');
 await s.click('#menue-start');
 await s.goto(`${URL_APP}#training`);
 await s.waitForFunction(() => !document.getElementById('s-spiel').hidden);
-check('ohne Netz: Der Kurzbefehl …/#training führt ins Training', await imTraining(s) && !s.url().includes('#'));
+check('ohne Netz: Der Kurzbefehl …/#training führt zum Spiel gegen den Bot', await imTraining(s) && !s.url().includes('#'));
 await s.click('#menue-knopf');
 await s.click('#menue-start');
 await s.click('#tisch-neu');
 await s.waitForSelector('#start-meldung:not([hidden])');
-check('ein Online-Tisch sagt ohne Netz, dass er Internet braucht', /Keine Verbindung/.test(await text(s, '#start-meldung')) && /Training auch ohne/.test(await text(s, '#start-meldung')) && await s.locator('#s-start').isVisible());
+check('ein Online-Tisch sagt ohne Netz, dass er Internet braucht', /Keine Verbindung/.test(await text(s, '#start-meldung')) && /gegen Bots auch ohne/.test(await text(s, '#start-meldung')) && await s.locator('#s-start').isVisible());
 
 // ---- Was für Tobis Übersicht gemerkt ist, bleibt ohne Netz auf dem Gerät
 const gemerkt = { zeiten: [], tun: [], zahlen: [], ...(await s.evaluate(() => JSON.parse(localStorage.getItem('tutto.melden') || '{}'))) };

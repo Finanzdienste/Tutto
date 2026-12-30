@@ -1,7 +1,8 @@
 /*
- * Die Sitzung: ein Handy an einem Tisch. Zwei Arten mit derselben Bedienung für die Oberfläche:
+ * Die Sitzung: ein Handy an einem Tisch. Drei Arten mit derselben Bedienung für die Oberfläche:
  *
- *   TrainingSitzung  du gegen den Bot, alles auf dem Handy, geht ohne Netz.
+ *   TrainingSitzung  du gegen ein bis drei Bots, alles auf dem Handy, geht ohne Netz.
+ *   TutorialSitzung  dasselbe mit festen Karten und Würfen – die geführte erste Runde (js/tutorial.js).
  *   OnlineSitzung    ein Tisch auf dem Server, an dem mehrere Handys sitzen.
  *
  * Beide halten den Stand des Tischs (js/tisch.js), nehmen Aktionen an (tu) und melden, was sich getan hat:
@@ -23,7 +24,7 @@
  *  - Für Bots würfelt das Handy des Gastgebers. Ist er nicht da, übernimmt nach ein paar Sekunden der
  *    Nächste am Tisch; schreiben zwei gleichzeitig, gewinnt einer, der andere bekommt dessen Zug.
  */
-import { tu, lage, trainingsTisch, neuerTisch, platzVon, chefPlatz, Regelfehler, FORMAT } from './tisch.js';
+import { tu, lage, trainingsTisch, neuerTisch, platzVon, chefPlatz, Regelfehler, FORMAT, BOT_STUFEN, stufeVon } from './tisch.js';
 import { neuerBot } from './bot.js';
 import { Netzfehler, Serverfehler, zufallsText } from './netz.js';
 
@@ -50,23 +51,48 @@ class Basis {
 
 // ---------- Training ----------
 
+/** Ein gemerktes Spiel allein, das sich weiterspielen lässt: du auf Platz 0, dahinter ein bis drei Bots. */
+export function istTrainingsStand(st) {
+  if (!st || st.f !== FORMAT || !Array.isArray(st.plaetze) || !st.spiel || !Array.isArray(st.spiel.stand)) return false;
+  const n = st.plaetze.length;
+  return n >= 2 && n <= 4 && st.spiel.n === n && st.spiel.stand.length === n
+    && st.plaetze[0].art === 'mensch' && st.plaetze.slice(1).every((p) => p && p.art === 'bot');
+}
+
 export class TrainingSitzung extends Basis {
-  /** speicher: {lies(), schreib(daten)} – der Speicher des Handys, oder nichts (Tests). */
-  constructor({ ich, speicher }) {
+  /**
+   * speicher: {lies(), schreib(daten)} – der Speicher des Handys, oder nichts (Tests).
+   * stufe, bots: wie stark und wie viele Bots das nächste neue Spiel hat (ein gemerktes behält seine).
+   */
+  constructor({ ich, speicher, stufe, bots }) {
     super();
     this.art = 'training';
     this.ich = ich;
     this.speicher = speicher || null;
     this.naechsterStarter = 0;
+    this.vorgabe = null;
+    this.stelleEin({ stufe, bots });
+  }
+
+  /** Stufe und Zahl der Bots fürs nächste neue Spiel. */
+  stelleEin({ stufe, bots }) {
+    if (BOT_STUFEN.includes(stufe)) this.stufe = stufe; else if (!this.stufe) this.stufe = 'schwer';
+    if (Number.isInteger(bots) && bots >= 1 && bots <= 3) this.bots = bots; else if (!this.bots) this.bots = 1;
+  }
+
+  /** Mit welcher Stufe und wie vielen Bots das Spiel auf dem Tisch läuft. */
+  get gegner() {
+    const bots = this.stand ? this.stand.plaetze.filter((p) => p.art === 'bot') : [];
+    return { stufe: bots.length ? stufeVon(bots[0]) : this.stufe, bots: bots.length || this.bots };
   }
 
   /** Lädt das angefangene Spiel oder beginnt ein neues. */
   start() {
     const d = this.speicher && this.speicher.lies();
-    if (d && d.stand && d.stand.f === FORMAT && d.stand.spiel && Array.isArray(d.stand.spiel.stand) && d.stand.spiel.n === 2) {
+    if (d && istTrainingsStand(d.stand)) {
       this.stand = d.stand;
       this.stand.plaetze[0].id = this.ich.id;
-      this.naechsterStarter = d.naechsterStarter === 1 ? 1 : 0;
+      this.naechsterStarter = Number.isInteger(d.naechsterStarter) && d.naechsterStarter >= 0 ? d.naechsterStarter : 0;
       this.melde('stand');
       this.melde('sprung');
     } else this.neuesSpiel();
@@ -74,10 +100,11 @@ export class TrainingSitzung extends Basis {
 
   merke() { if (this.speicher) this.speicher.schreib({ stand: this.stand, naechsterStarter: this.naechsterStarter }); }
 
-  /** Neues Spiel. Wer anfängt, wechselt von Spiel zu Spiel. */
+  /** Neues Spiel. Wer anfängt, wechselt von Spiel zu Spiel reihum. */
   neuesSpiel() {
-    const { stand, bilder } = trainingsTisch(this.ich, this.naechsterStarter);
-    this.naechsterStarter = 1 - this.naechsterStarter;
+    const n = this.bots + 1;
+    const { stand, bilder } = trainingsTisch(this.ich, this.naechsterStarter % n, this.stufe, this.bots);
+    this.naechsterStarter = (this.naechsterStarter % n + 1) % n;
     this.stand = stand;
     this.bot = neuerBot();
     this.merke();
@@ -87,7 +114,7 @@ export class TrainingSitzung extends Basis {
   }
 
   async tu(a) {
-    const erg = tu(this.stand, a, { ich: this.ich.id, bot: this.bot });
+    const erg = tu(this.stand, a, { ich: this.ich.id, bot: this.bot, vorgabe: this.vorgabe });
     this.stand = erg.stand;
     this.merke();
     this.melde('stand');
@@ -108,6 +135,42 @@ export class TrainingSitzung extends Basis {
   schlafen() { /* ohne Netz gibt es nichts anzuhalten */ }
 
   ende() { this.hoerer = {}; }
+}
+
+// ---------- Tutorial ----------
+
+/**
+ * Die geführte erste Runde: du und ein Bot, Karten und Würfe stehen fest (ablauf: {karten: […], wuerfe: […]}
+ * aus js/tutorial.js). Nichts wird gemerkt, und der Bot würfelt nicht von selbst los – erst wenn das
+ * Tutorial weiter() sagt, damit vorher der Text dazu gelesen ist.
+ */
+export class TutorialSitzung extends TrainingSitzung {
+  constructor({ ich, ablauf }) {
+    super({ ich, speicher: null, stufe: 'schwer', bots: 1 });
+    this.art = 'tutorial';
+    this.ablauf = ablauf;
+  }
+
+  start() { this.neuesSpiel(); }
+
+  neuesSpiel() {
+    this.vorgabe = { karten: this.ablauf.karten.slice(), wuerfe: this.ablauf.wuerfe.map((w) => w.slice()) };
+    const { stand, bilder } = trainingsTisch(this.ich, 0, 'schwer', 1);     // du fängst an
+    stand.plaetze[1].name = this.ablauf.bot || 'Bot';
+    this.stand = stand;
+    this.bot = neuerBot();
+    this.melde('stand');
+    this.melde('sprung');
+    this.melde('bilder', bilder, { eigen: false });
+  }
+
+  frei(ist) { this.istFrei = ist; }
+
+  /** Der Bot ist dran und darf jetzt würfeln. */
+  weiter() {
+    if (this.stand && this.lage.automatisch) return this.tu({ art: 'botzug' });
+    return Promise.resolve(null);
+  }
 }
 
 // ---------- Online ----------

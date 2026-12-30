@@ -6,7 +6,7 @@
  * Tobis eigene Geräte fragt die App nicht. Geprüft wird, was in der Datenbank ankommt – und was nicht.
  */
 import { check, gleich, fertig } from './pruefen.mjs';
-import { starteBrowser, starteServer, handy, APP_URL, text, imTraining } from './browser.mjs';
+import { starteBrowser, starteServer, handy, APP_URL, text, imTraining, gegenBots, einladungsLink } from './browser.mjs';
 import { neueDatenbank } from './datenbank.mjs';
 import { STAPEL } from '../js/logik.js';
 import { trainingsTisch } from '../js/tisch.js';
@@ -67,16 +67,19 @@ await bis('Tisch aufgemacht kommt an', async () => (await tunVon('Tobi')).some((
 gleich('Ereignis: Tisch aufgemacht – und nur das (wer aufmacht, setzt sich nicht „dazu“)', (await tunVon('Tobi')).map((z) => z.was), ['tisch_neu']);
 gleich('Orte bisher: Startseite und Lobby', await orteVon('Tobi'), ['lobby', 'start']);
 check('der Code des Tischs steht in keiner Meldung', !aufrufe.some(([, body]) => /[a-z0-9]{4}-[a-z0-9]{4}-[a-z0-9]{4}/.test(JSON.stringify(body))));
-const einladung = async (seite) => { await seite.click('#lobby-einladen'); await seite.waitForSelector('#lobby-link:not([hidden])'); return (await seite.locator('#lobby-link').innerText()).trim(); };
-const link = await einladung(T);
+const link = await einladungsLink(T);
 
 // ---------- Kims Gerät: Die App fragt einmal ----------
 const kim = await handy(browser, { datenbank: D, test: MELDEN });
 const Kp = kim.seite;
 await Kp.goto(APP_URL);
+await Kp.waitForSelector('#start-neu:not([hidden])');
+await Kp.waitForTimeout(250);
+check('beim allerersten Besuch soll man erst ankommen: noch keine Frage, aber „Was Tobi sieht“ steht da', !(await sichtbar(Kp, '#blatt-tobi')) && await sichtbar(Kp, '#was-tobi-sieht') && (await gemerkt(Kp)).antwort === undefined);
+await Kp.reload();
 await Kp.waitForSelector('#blatt-tobi:not([hidden])');
-check('die App fragt von selbst: „Darf Tobi sehen, wie du spielst?“', /Darf Tobi sehen/.test(await text(Kp, '#tobi-h')) && await sichtbar(Kp, '#tobi-ja') && await sichtbar(Kp, '#tobi-nein'));
-check('die Frage sagt, was mit Okay und was ohne geht', /wann und wie lange/.test(await text(Kp, '#blatt-tobi')) && /Zahlen ohne Namen/.test(await text(Kp, '#blatt-tobi')) && /jederzeit/.test(await text(Kp, '#blatt-tobi')) && /löscht/.test(await text(Kp, '#blatt-tobi')));
+check('beim zweiten Start fragt sie von selbst: „Darf Tobi sehen, wie du spielst?“', /Darf Tobi sehen/.test(await text(Kp, '#tobi-h')) && await sichtbar(Kp, '#tobi-ja') && await sichtbar(Kp, '#tobi-nein'));
+check('die Frage sagt, was mit Okay und was ohne geht', /gegen Bots spielst oder am Tisch sitzt/.test(await text(Kp, '#blatt-tobi')) && /wann und wie lange/.test(await text(Kp, '#blatt-tobi')) && /Zahlen ohne Namen/.test(await text(Kp, '#blatt-tobi')) && /jederzeit/.test(await text(Kp, '#blatt-tobi')) && /löscht/.test(await text(Kp, '#blatt-tobi')));
 check('beide Antworten sehen gleich aus – keine ist hervorgehoben', await Kp.evaluate(() => document.getElementById('tobi-ja').className === document.getElementById('tobi-nein').className));
 await bis('Kims Gerät zählt ohne Namen', async () => (await zahlenHeute())[0] === 2);
 check('vor der Antwort: von Kim liegt nichts mit Namen beim Server, nur die Zahl', (await geraete()).length === 1 && (await gemerkt(Kp)).antwort === undefined && !(await gemerkt(Kp)).zeiten);
@@ -92,14 +95,14 @@ check('„Lieber nicht“: gemerkt, kurze Bestätigung', (await gemerkt(Kp)).ant
 await Kp.reload();
 await Kp.waitForTimeout(250);
 check('danach fragt die App nicht mehr von selbst', !(await sichtbar(Kp, '#blatt-tobi')) && await sichtbar(Kp, '#was-tobi-sieht'));
-// Ein Training bis zum Ende – ohne Okay zählt es nur als Zahl.
-const { stand } = trainingsTisch({ id: 'pxxxxxxxxxxxxxxx', name: 'Du' }, 1);
+// Ein Spiel gegen einen Bot bis zum Ende – ohne Okay zählt es nur als Zahl.
+const { stand } = trainingsTisch({ id: 'pxxxxxxxxxxxxxxx', name: 'Du' }, 1, 'mittel');
 Object.assign(stand.spiel, { stand: [5900, 2000], dran: 0, runde: 7, zugNr: 14 });
 const trainiereZuEnde = async (seite) => {
   await seite.evaluate((d) => { localStorage.setItem('tutto.training', JSON.stringify(d)); localStorage.removeItem('tutto.coach'); }, { stand, wids: [] });
   await seite.reload();
   await gibVor(seite, [K('200'), ...W(1, 2, 2, 3, 3, 4)]);
-  await seite.click('#training-knopf');
+  await gegenBots(seite, { weiter: true });
   await seite.waitForFunction(() => !document.getElementById('alle-knopf').hidden, null, { timeout: 15000 });
   await seite.click('#wurf [data-pos="0"]');
   await seite.click('#k-links');
@@ -191,15 +194,43 @@ await Kp.reload();
 await Kp.waitForTimeout(300);
 check('danach meldet Kims Gerät nichts mehr mit Namen', !(await geraete()).some((x) => x.wer === 'Kim') && !(await sichtbar(Kp, '#blatt-tobi')));
 
-// ---------- Tobis Training: mit dem, was der Coach gezählt hat ----------
+// ---------- Tobi gegen Bots: mit Stufe und dem, was der Coach gezählt hat ----------
 if (await sichtbar(T, '#blatt-ende')) await T.click('#blatt-ende [data-zu]');
 await T.click('#menue-knopf');
 await T.click('#menue-start');
 await T.waitForSelector('#s-start:not([hidden])');
 await trainiereZuEnde(T);
 await bis('Tobis Training kommt an', async () => (await tunVon('Tobi')).some((z) => z.was === 'training_ende'));
-gleich('Training beendet: Ergebnis, Runden und die Entscheidungen des Coachs', (await tunVon('Tobi')).find((z) => z.was === 'training_ende').mehr, 'gewonnen · 6.000 : 2.000 · 7 Runden · 1 von 1 Entscheidungen optimal');
-gleich('gezählt sind heute zwei Geräte, zwei Trainings, eine Partie', await zahlenHeute(), [2, 2, 1]);
+gleich('gegen einen Bot: Ergebnis, Runden, Stufe und die Entscheidungen des Coachs', (await tunVon('Tobi')).find((z) => z.was === 'training_ende').mehr, 'gewonnen · 6.000 : 2.000 · 7 Runden · Stufe Mittel · 1 von 1 Entscheidungen optimal');
+// Gegen drei Bots, und diesmal gewinnt einer von ihnen: der eigene Platz, die eigenen Punkte – mehr nicht.
+const { stand: viert } = trainingsTisch({ id: 'pxxxxxxxxxxxxxxx', name: 'Du' }, 1, 'leicht', 3);
+Object.assign(viert.spiel, { stand: [2300, 6100, 4000, 1000], dran: 0, runde: 9, zugNr: 36, ziel: 1 });
+await T.evaluate((d) => { localStorage.setItem('tutto.training', JSON.stringify(d)); localStorage.removeItem('tutto.coach'); }, { stand: viert, naechsterStarter: 0 });
+await T.reload();
+await gibVor(T, [K('stop')]);
+await gegenBots(T, { weiter: true });
+await T.waitForSelector('#blatt-ende:not([hidden])', { timeout: 15000 });
+await bis('auch das Spiel gegen drei Bots kommt an', async () => (await tunVon('Tobi')).filter((z) => z.was === 'training_ende').length === 2);
+gleich('gegen drei Bots: der eigene Platz und die eigenen Punkte', (await tunVon('Tobi')).filter((z) => z.was === 'training_ende').at(-1).mehr, 'Platz 3 von 4 · 2.300 Punkte · gegen 3 Bots · 9 Runden · Stufe Leicht');
+await T.click('#blatt-ende [data-zu]');
+await T.click('#menue-knopf');
+await T.click('#menue-start');
+await T.waitForSelector('#s-start:not([hidden])');
+// Das Tutorial ist kein Spiel: Es zählt nicht, und Tobis Übersicht sieht dabei nur „Startseite“.
+await T.waitForTimeout(200);
+const vorTutorial = [await zahlenHeute(), (await tunVon('Tobi')).length], rufeVorher = aufrufe.length;
+await T.click('#tutorial-knopf');
+await T.waitForSelector('#tutor:not([hidden])');
+await T.waitForTimeout(150);
+await T.waitForFunction(() => !document.getElementById('tutor').classList.contains('wartet'));
+await T.click('#k-rechts');
+await T.waitForTimeout(150);
+check('im Tutorial geht höchstens „Startseite“ hinaus, kein Ereignis', aufrufe.slice(rufeVorher).every(([was, body]) => was !== 'tutto_melden' || (body.p_zeiten.every((z) => z.wo === 'start') && body.p_tun.length === 0))
+  && await T.evaluate(() => (JSON.parse(localStorage.getItem('tutto.melden')).zeiten || []).every((z) => z.wo === 'start')), aufrufe.slice(rufeVorher).map(([was, body]) => [was, body.p_zeiten, body.p_tun]));
+await T.click('#tutor-raus');
+await T.waitForSelector('#s-start:not([hidden])');
+gleich('… und zählt nicht als Spiel', [await zahlenHeute(), (await tunVon('Tobi')).length], vorTutorial);
+gleich('gezählt sind heute zwei Geräte, drei Spiele gegen Bots, eine Partie', await zahlenHeute(), [2, 3, 1]);
 check('Ort „training“ steht bei Tobi', (await orteVon('Tobi')).includes('training'));
 check('es bleibt bei dem einen Gerät, und es heißt Tobi', (await geraete()).length === 1 && (await geraete())[0].wer === 'Tobi');
 
@@ -229,14 +260,13 @@ check('nach dem Okay in der Lobby: der Ort stimmt, „dazugesetzt“ von vorher 
 const lea = await handy(browser, { datenbank: D, test: MELDEN });
 const L = lea.seite;
 await L.goto(APP_URL);
-await L.waitForSelector('#blatt-tobi:not([hidden])');
-await L.click('#blatt-tobi [data-zu]');
-await L.click('#training-knopf');
+await L.waitForSelector('#start-neu:not([hidden])');
+await gegenBots(L);
 await L.waitForFunction(() => document.querySelectorAll('#tafel .spieler').length === 2);
 await L.reload();
 await L.waitForFunction(() => document.querySelectorAll('#tafel .spieler').length === 2);
 await L.waitForTimeout(250);
-check('Start mitten im Training: keine Frage über dem Spiel', await imTraining(L) && !(await sichtbar(L, '#blatt-tobi')));
+check('Start mitten im Spiel: keine Frage über dem Tisch', await imTraining(L) && !(await sichtbar(L, '#blatt-tobi')));
 await L.click('#menue-knopf');
 await L.click('#menue-start');
 await L.waitForSelector('#blatt-tobi:not([hidden])');
@@ -266,7 +296,7 @@ const fort = [];
 probe.ctx.on('request', (r) => { if (/\/rpc\/tutto_(melden|zaehlen|vergessen)$/.test(r.url())) fort.push(r.url()); });
 await probe.seite.goto(APP_URL);
 await probe.seite.fill('#name', 'Probe');
-await probe.seite.click('#training-knopf');
+await gegenBots(probe.seite);
 await probe.seite.waitForFunction(() => document.querySelectorAll('#tafel .spieler').length === 2);
 await probe.seite.waitForTimeout(300);
 check('ohne {melden: true}: keine Frage, kein Knopf, kein Aufruf', fort.length === 0 && !(await sichtbar(probe.seite, '#blatt-tobi')) && await probe.seite.evaluate(() => document.getElementById('was-tobi-sieht').hidden));

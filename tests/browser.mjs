@@ -68,7 +68,29 @@ export async function handy(browser, { datenbank = null, test = { tempo: 0, takt
 }
 
 export const sichtbar = (seite, sel) => seite.locator(sel).isVisible();
-/** Läuft gerade das Training? Am Tisch sitzen dann genau „Du“ und „Bot“ (den Coach gibt es nur bei Tobi). */
+/** Läuft gerade ein Spiel gegen einen einzelnen Bot? Am Tisch sitzen dann genau „Du“ und „Bot“. */
 export const imTraining = (seite) => seite.evaluate(() => !document.getElementById('s-spiel').hidden
   && [...document.querySelectorAll('#tafel .spieler .n')].map((n) => n.textContent).join('|') === 'Du|Bot');
 export const text = async (seite, sel) => (await seite.locator(sel).innerText()).replace(/\s+/g, ' ').trim();
+
+/**
+ * Von der Startseite aus gegen Bots spielen, so wie man es antippt: Blatt auf, Stufe und Zahl der Bots wählen
+ * (ohne Angabe bleibt, was gemerkt ist), los. weiter: das angefangene Spiel weiterspielen.
+ */
+export async function gegenBots(seite, { stufe = '', bots = 0, weiter = false } = {}) {
+  await seite.click('#bots-knopf');
+  await seite.waitForSelector('#blatt-bots:not([hidden])');
+  if (stufe) await seite.click(`#bots-stufen [data-stufe="${stufe}"]`);
+  if (bots) await seite.click(`[data-bots="${bots}"]`);
+  await seite.click(weiter ? '#bots-weiter' : '#bots-start');
+  await seite.waitForSelector('#s-spiel:not([hidden])');
+}
+
+/** Der Link aus dem Blatt „Freunde einladen“ (knopf: womit es aufgeht); danach ist das Blatt wieder zu. */
+export async function einladungsLink(seite, knopf = '#lobby-einladen') {
+  await seite.click(knopf);
+  await seite.waitForSelector('#blatt-einladen:not([hidden])');
+  const link = (await seite.locator('#einladen-link').innerText()).trim();
+  await seite.click('#blatt-einladen [data-zu]');
+  return link;
+}

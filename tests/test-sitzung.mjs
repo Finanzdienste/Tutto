@@ -7,11 +7,12 @@
 import { isDeepStrictEqual } from 'node:util';
 import { check, gleich, fertig, fester } from './pruefen.mjs';
 import { neueDatenbank, direktServer } from './datenbank.mjs';
-import { OnlineSitzung, TrainingSitzung } from '../js/sitzung.js';
+import { OnlineSitzung, TrainingSitzung, TutorialSitzung, istTrainingsStand } from '../js/sitzung.js';
 import { Netzfehler, Serverfehler, neuerCode, codeAus, einladung } from '../js/netz.js';
 import { Regelfehler, saubererName } from '../js/tisch.js';
 import { neuerBot } from '../js/bot.js';
 import { setzeZufall } from '../js/spiel.js';
+import { ABLAUF } from '../js/tutorial.js';
 
 const D = await neueDatenbank();
 const schlaf = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -235,7 +236,7 @@ const nummernOk = (h) => h.gesehen.every((b, i) => i === 0 || b.nr === h.gesehen
   for (const h of [tobi, kim, lea, max]) h.aus();
 }
 
-// ---------- F: Training – ganz ohne Server ----------
+// ---------- F: gegen einen Bot – ganz ohne Server ----------
 {
   let gespeichert = null;
   const speicher = { lies: () => gespeichert && JSON.parse(gespeichert), schreib: (d) => { gespeichert = JSON.stringify(d); } };
@@ -253,8 +254,8 @@ const nummernOk = (h) => h.gesehen.every((b, i) => i === 0 || b.nr === h.gesehen
     }
     await schlaf(1);
   }
-  check('F: Training läuft zu Ende', s.stand.phase === 'ende' && gesehen.at(-1).art === 'ende');
-  check('F: der Stapel wird im Training jedes Mal neu gemischt', s.stand.spiel.stapel === null && s.stand.spiel.n === 2);
+  check('F: die Partie gegen den Bot läuft zu Ende', s.stand.phase === 'ende' && gesehen.at(-1).art === 'ende');
+  check('F: der Stapel wird dabei jedes Mal neu gemischt', s.stand.spiel.stapel === null && s.stand.spiel.n === 2);
   check('F: der Stand ist gespeichert', JSON.parse(gespeichert).stand.phase === 'ende');
   const s2 = new TrainingSitzung({ ich: { id: 'pich000000000000', name: 'Tobi' }, speicher });
   let sprung = 0;
@@ -264,6 +265,81 @@ const nummernOk = (h) => h.gesehen.every((b, i) => i === 0 || b.nr === h.gesehen
   s2.neuesSpiel();
   check('F: neues Spiel – der andere fängt an', s2.stand.spiel.starter === 1 - s.stand.spiel.starter && s2.stand.phase === 'spiel' && sprung === 2);
   s.ende(); s2.ende();
+}
+
+// ---------- G: gegen drei Bots auf Leicht, mitten im Spiel neu geladen, danach andere Einstellungen ----------
+{
+  let gespeichert = null;
+  const speicher = { lies: () => gespeichert && JSON.parse(gespeichert), schreib: (d) => { gespeichert = JSON.stringify(d); } };
+  const ich = { id: 'pich000000000000', name: 'Tobi' };
+  const hirn = neuerBot();
+  /** Spielt, bis fertig() gilt; die Oberfläche meldet nach jedem Schwung Bilder, dass sie nachgekommen ist. */
+  const spiele = async (s, genug) => {
+    const t0 = Date.now();
+    while (!genug() && Date.now() - t0 < 60000) {
+      if (s.istFrei && s.lage.amZug) {
+        const sp = s.stand.spiel;
+        if (sp.zug.phase === 'karte') await s.tu({ art: 'karte' });
+        else { const w = hirn.wahl(sp); await s.tu({ art: 'wahl', positionen: w.positionen, aktion: w.aktion }); }
+      }
+      await schlaf(1);
+    }
+  };
+  const anzeigen = (s) => s.an('bilder', () => { s.frei(false); setTimeout(() => s.frei(true), 1); });
+  const s = new TrainingSitzung({ ich, speicher, stufe: 'leicht', bots: 3 });
+  anzeigen(s);
+  s.start();
+  gleich('G: vier am Tisch, drei davon Bots auf Leicht', [s.stand.plaetze.length, s.gegner], [4, { stufe: 'leicht', bots: 3 }]);
+  await spiele(s, () => s.stand.spiel.runde >= 3);
+  s.ende();
+  // Neu laden, inzwischen ist „Schwer, ein Bot“ eingestellt: Das angefangene Spiel behält seine Bots.
+  const s2 = new TrainingSitzung({ ich, speicher, stufe: 'schwer', bots: 1 });
+  anzeigen(s2);
+  s2.start();
+  gleich('G: neu geladen – dieselben drei Bots, derselbe Stand', [s2.gegner, s2.stand], [{ stufe: 'leicht', bots: 3 }, s.stand]);
+  s2.frei(true);
+  await spiele(s2, () => s2.stand.phase === 'ende');
+  check('G: die Partie zu viert läuft zu Ende', s2.stand.phase === 'ende' && s2.stand.spiel.ende.sieger.length >= 1);
+  s2.neuesSpiel();
+  gleich('G: das nächste neue Spiel nimmt die neue Einstellung', [s2.gegner, s2.stand.plaetze.length], [{ stufe: 'schwer', bots: 1 }, 2]);
+  const starter = [];
+  s2.stelleEin({ stufe: 'mittel', bots: 2 });
+  for (let i = 0; i < 6; i++) { s2.neuesSpiel(); starter.push(s2.stand.spiel.starter); }
+  check('G: wer anfängt, wechselt reihum durch alle drei Plätze', starter.every((x, i) => i === 0 || x === (starter[i - 1] + 1) % 3), starter);
+  s2.stelleEin({ stufe: 'unbesiegbar', bots: 17 });
+  gleich('G: Unsinn ändert die Einstellung nicht', [s2.stufe, s2.bots], ['mittel', 2]);
+  s2.ende();
+
+  // Was sich weiterspielen lässt – und was nicht.
+  const gut = JSON.parse(gespeichert).stand;
+  const ohneStufe = JSON.parse(JSON.stringify(gut));
+  for (const p of ohneStufe.plaetze) delete p.stufe;
+  check('G: ein Spiel aus einer älteren Fassung (ohne Stufe) lässt sich weiterspielen', istTrainingsStand(gut) && istTrainingsStand(ohneStufe));
+  const kaputt = [null, {}, { ...gut, f: 2 }, { ...gut, spiel: null }, { ...gut, plaetze: gut.plaetze.slice(0, 2) }, { ...gut, plaetze: [gut.plaetze[0], gut.plaetze[0], gut.plaetze[1]] }, { ...gut, plaetze: 'drei' }];
+  gleich('G: Kaputtes nicht', kaputt.map((x) => istTrainingsStand(x)), kaputt.map(() => false));
+  speicher.schreib({ stand: kaputt[4], naechsterStarter: 'abc' });
+  const s3 = new TrainingSitzung({ ich, speicher, stufe: 'mittel', bots: 1 });
+  s3.start();
+  check('G: … dann beginnt einfach ein neues', s3.stand.plaetze.length === 2 && s3.stand.spiel.zugNr <= 1 && s3.stand.spiel.stand.every((p) => p === 0));
+  s3.ende();
+}
+
+// ---------- H: Tutorial – der Bot wartet, gemerkt wird nichts ----------
+{
+  const s = new TutorialSitzung({ ich: { id: 'pich000000000000', name: 'Du' }, ablauf: ABLAUF });
+  s.start();
+  check('H: du fängst an, und der Bot heißt wie im Text', s.lage.amZug && s.stand.plaetze[1].name === ABLAUF.bot);
+  await s.tu({ art: 'karte' });
+  await s.tu({ art: 'wahl', positionen: [0, 2], aktion: 'stopp' });
+  s.frei(true);
+  await schlaf(30);
+  check('H: der Bot würfelt nicht von selbst los', s.lage.automatisch && s.stand.spiel.dran === 1);
+  await s.weiter();
+  check('H: … sondern erst nach „Weiter“', s.lage.amZug);
+  gleich('H: „Weiter“, wenn du dran bist, tut nichts', await s.weiter(), null);
+  s.start();
+  check('H: neu gestartet beginnt es mit denselben Karten von vorn', s.stand.spiel.stand.join() === '0,0' && s.vorgabe.karten.join() === ABLAUF.karten.join());
+  s.ende();
 }
 
 setzeZufall();

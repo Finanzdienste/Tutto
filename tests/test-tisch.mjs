@@ -1,0 +1,70 @@
+/*
+ * Der Tisch (js/tisch.js) für sich: Bots mit Stufen, wer sie einstellen darf, was mit der Stufe passiert, wenn
+ * jemand einen Bot ablöst oder einer für einen Menschen einspringt – und dass Tische aus älteren Fassungen (ohne
+ * Stufe) weiterlaufen. Den Rest des Tischs spielt tests/test-sitzung.mjs mit mehreren Handys durch.
+ */
+import { check, gleich, fertig, fester } from './pruefen.mjs';
+import { neuerTisch, trainingsTisch, tu, lage, stufeVon, Regelfehler, BOT_STUFEN, BOT_NAMEN, STUFEN_NAME, STUFE_NEU, FORMAT } from '../js/tisch.js';
+import { setzeZufall, MAX_PLAETZE } from '../js/spiel.js';
+
+const TOBI = { id: 'ptobi00000000000', name: 'Tobi' }, KIM = { id: 'pkim000000000000', name: 'Kim' };
+/** Ein Bot, der nur mitschreibt, mit welcher Stufe er würfeln soll, und dann eine Stop-Karte zieht. */
+const mitschreiber = () => { const b = { stufen: [], zug(s, bilder, vorgabe, stufe) { b.stufen.push(stufe); bilder.push({ art: 'zug' }); return { ok: true }; }, wahl() { throw new Error('nicht gebraucht'); } }; return b; };
+const macht = (stand, a, wer = TOBI, bot = mitschreiber()) => tu(stand, a, { ich: wer.id, bot }).stand;
+const verboten = (stand, a, wer) => { try { macht(stand, a, wer); return ''; } catch (e) { return e instanceof Regelfehler ? e.message : `falscher Fehler: ${e.message}`; } };
+
+// ---------- In der Lobby ----------
+let st = macht(neuerTisch(TOBI), { art: 'beitreten', name: 'Kim' }, KIM);
+const vorher = JSON.stringify(st);
+let mitBot = macht(st, { art: 'bot' });
+gleich('ein neuer Bot spielt mittel', [mitBot.plaetze[2].name, mitBot.plaetze[2].stufe, STUFE_NEU], ['Blechi', 'mittel', 'mittel']);
+check('der alte Stand bleibt, wie er war', JSON.stringify(st) === vorher);
+gleich('oder gleich mit einer Stufe', macht(st, { art: 'bot', stufe: 'schwer' }).plaetze[2].stufe, 'schwer');
+gleich('Unsinn als Stufe: mittel', macht(st, { art: 'bot', stufe: 'unbesiegbar' }).plaetze[2].stufe, 'mittel');
+for (const stufe of BOT_STUFEN) gleich(`Stufe ${STUFEN_NAME[stufe]} einstellen`, macht(mitBot, { art: 'stufe', platz: 2, stufe }).plaetze[2].stufe, stufe);
+check('nur der Gastgeber stellt die Stufe ein', /Gastgeber/.test(verboten(mitBot, { art: 'stufe', platz: 2, stufe: 'leicht' }, KIM)));
+check('nur an Bots', /kein Bot/.test(verboten(mitBot, { art: 'stufe', platz: 1, stufe: 'leicht' })) && /kein Bot/.test(verboten(mitBot, { art: 'stufe', platz: 9, stufe: 'leicht' })));
+check('nur die drei Stufen', /gibt es nicht/.test(verboten(mitBot, { art: 'stufe', platz: 2, stufe: 'unbesiegbar' })) && /gibt es nicht/.test(verboten(mitBot, { art: 'stufe', platz: 2, stufe: 'toString' })));
+let voll = st;
+while (voll.plaetze.length < MAX_PLAETZE) voll = macht(voll, { art: 'bot' });
+check('voller Tisch: Jeder Bot heißt anders und hat eine Stufe', new Set(voll.plaetze.map((p) => p.name)).size === MAX_PLAETZE && voll.plaetze.slice(2).every((p) => p.stufe === 'mittel') && /voll/.test(verboten(voll, { art: 'bot' })));
+
+// ---------- In der Partie ----------
+setzeZufall(fester(4));
+mitBot = macht(mitBot, { art: 'stufe', platz: 2, stufe: 'leicht' });
+let partie = macht(mitBot, { art: 'start' });
+check('in der Partie lässt sich die Stufe nicht mehr ändern', /vor der Partie/.test(verboten(partie, { art: 'stufe', platz: 2, stufe: 'schwer' })));
+const dran = (stand, platz) => { const s = JSON.parse(JSON.stringify(stand)); s.spiel.dran = platz; return s; };
+let bot = mitschreiber();
+macht(dran(partie, 2), { art: 'botzug' }, KIM, bot);
+gleich('der Bot würfelt mit seiner Stufe, egal auf wessen Handy', bot.stufen, ['leicht']);
+bot = mitschreiber();
+const ohneKim = macht(dran(partie, 1), { art: 'vertreten', platz: 1 });
+macht(ohneKim, { art: 'botzug' }, TOBI, bot);
+gleich('springt ein Bot für einen Menschen ein, spielt er schwer', bot.stufen, ['schwer']);
+const LEA = { id: 'plea000000000000', name: 'Lea' };
+const mitLea = macht(partie, { art: 'uebernehmen', platz: 2, name: 'Lea' }, LEA);
+check('löst Lea den Bot ab, ist die Stufe weg', mitLea.plaetze[2].art === 'mensch' && mitLea.plaetze[2].name === 'Lea' && !('stufe' in mitLea.plaetze[2]));
+const leaWeg = macht(mitLea, { art: 'verlassen' }, LEA);
+gleich('geht Lea wieder, spielt der Bot für sie schwer', stufeVon(leaWeg.plaetze[2]), 'schwer');
+
+// ---------- Tische aus älteren Fassungen: Bots ohne Stufe ----------
+const alt = JSON.parse(JSON.stringify(partie));
+delete alt.plaetze[2].stufe;
+bot = mitschreiber();
+macht(dran(alt, 2), { art: 'botzug' }, TOBI, bot);
+gleich('ein Bot ohne Stufe spielt wie bisher: schwer', bot.stufen, ['schwer']);
+gleich('… auch bei Unsinn im Feld', ['', 'unbesiegbar', 7, null, 'constructor'].map((stufe) => stufeVon({ art: 'bot', stufe })), Array(5).fill('schwer'));
+gleich('das Format ist dasselbe geblieben – ältere Apps können mit am Tisch sitzen', FORMAT, 1);
+
+// ---------- Allein: ein bis drei Bots ----------
+for (const [n, namen] of [[1, ['Du', 'Bot']], [2, ['Du', ...BOT_NAMEN.slice(0, 2)]], [3, ['Du', ...BOT_NAMEN.slice(0, 3)]]]) {
+  const { stand, bilder } = trainingsTisch(TOBI, n, 'leicht', n);
+  gleich(`allein gegen ${n}: Plätze, Stufe, wer anfängt`, [stand.plaetze.map((p) => p.name), stand.plaetze.slice(1).every((p) => p.stufe === 'leicht' && p.art === 'bot'), stand.spiel.n, stand.spiel.dran, bilder.length], [namen, true, n + 1, n, 1]);
+}
+gleich('Unsinn bei der Zahl der Bots: einer', [trainingsTisch(TOBI, 0, 'leicht', 0), trainingsTisch(TOBI, 0, 'leicht', NaN)].map((x) => x.stand.plaetze.length), [2, 2]);
+gleich('höchstens drei', trainingsTisch(TOBI, 0, 'leicht', 9).stand.plaetze.length, 4);
+check('allein bist du am Zug, wenn du dran bist', lage(trainingsTisch(TOBI, 0, 'mittel', 2).stand, TOBI.id).amZug && lage(trainingsTisch(TOBI, 1, 'mittel', 2).stand, TOBI.id).automatisch);
+
+setzeZufall();
+fertig('Tisch und Stufen');

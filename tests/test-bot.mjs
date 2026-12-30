@@ -1,11 +1,13 @@
 /*
  * Der Bot: Für zwei Plätze muss seine Rechnung genau die des Solvers sein; mit mehr Plätzen muss er
  * jede Partie regelgerecht zu Ende spielen und in den klaren Lagen das Offensichtliche tun.
+ * Leicht und Mittel (Tobi, 30.12.2026: „auf verschiedener schwierigkeitsstufe“) müssen schwächer sein, aber
+ * regelgerecht spielen und am Ziel richtig rechnen. Wie stark genau, misst werkzeug/stufen.mjs.
  */
-import { check, fertig, fester } from './pruefen.mjs';
+import { check, gleich, fertig, fester } from './pruefen.mjs';
 import { spielRechnung } from '../js/logik.js';
-import { mehrRechnung, neuerBot } from '../js/bot.js';
-import { neuesSpiel, zieheKarte, setzeZufall, zufallsZahl, rechenLage, pruefeWahl, erlaubteAktionen } from '../js/spiel.js';
+import { mehrRechnung, neuerBot, nutzenRechnung, ZOCKEN } from '../js/bot.js';
+import { neuesSpiel, zieheKarte, entscheide, setzeZufall, zufallsZahl, rechenLage, pruefeWahl, erlaubteAktionen } from '../js/spiel.js';
 
 // ---- zu zweit: dieselbe Rechnung wie js/logik.js, Zahl für Zahl
 {
@@ -103,6 +105,80 @@ import { neuesSpiel, zieheKarte, setzeZufall, zufallsZahl, rechenLage, pruefeWah
   check(`${N} Partien Bot gegen Bot: plausibel (Anteil des Ersten, Rundenzahl)`, erster / N > 0.2 && erster / N < 0.8 && runden / N > 8 && runden / N < 25, [erster / N, runden / N]);
   const s = neuesSpiel(2, 1, false);
   check('Rechenlage passt zum Platz', rechenLage(s).pos === 0);
+  setzeZufall();
+}
+
+// ---- Leicht und Mittel
+{
+  const STUFEN = ['leicht', 'mittel', 'schwer'];
+  check('Leicht zockt mehr als Mittel, Mittel mehr als der reine Punkteschnitt', ZOCKEN.leicht > ZOCKEN.mittel && ZOCKEN.mittel > 1 && !('schwer' in ZOCKEN));
+  check('die Nutzen-Rechnung wird je Stufe nur einmal gemacht', nutzenRechnung(ZOCKEN.leicht) === nutzenRechnung(ZOCKEN.leicht) && nutzenRechnung(ZOCKEN.leicht) !== nutzenRechnung(ZOCKEN.mittel));
+
+  // Ganze Partien, jede Stufe an einem eigenen Platz, zu zweit bis zu fünft.
+  setzeZufall(fester(31));
+  let ok = true, grund = '', partien = 0;
+  for (let n = 2; n <= 5 && ok; n++) {
+    for (let p = 0; p < 4 && ok; p++) {
+      const s = neuesSpiel(n, zufallsZahl(n), p % 2 === 0);
+      const bot = neuerBot();
+      let zuege = 0;
+      while (!s.ende && ok) {
+        const nr = s.zugNr, bilder = [];
+        const r = bot.zug(s, bilder, undefined, STUFEN[s.dran % 3]);
+        if (!r.ok) { ok = false; grund = r.grund; }
+        if (!s.ende && s.zugNr !== nr + 1) { ok = false; grund = 'der Zug ging nicht genau einen weiter'; }
+        if (++zuege > 3000) { ok = false; grund = 'hört nicht auf'; }
+      }
+      partien++;
+    }
+  }
+  check(`gemischte Stufen: ${partien} Partien regelgerecht zu Ende`, ok, grund);
+
+  // Eine Lage mit fester Karte und festem Wurf; was tut welche Stufe?
+  const lage = (stand, karte, wuerfe, { ziel = -1, dran = 0, starter = 0 } = {}) => {
+    const s = neuesSpiel(stand.length, starter, false);
+    s.stand = stand.slice(); s.dran = dran; s.ziel = ziel;
+    zieheKarte(s, [], { karten: [karte], wuerfe });
+    return s;
+  };
+  // 200er-Karte, Wurf 1 1 1 2 3 4: Drei 1er sind 1.000 Punkte, übrig blieben drei Würfel. Weiterwürfeln geht in
+  // gut einem Viertel der Fälle schief.
+  const bot = neuerBot();
+  const tut = (stufe, s) => bot.wahl(s, stufe).aktion;
+  gleich('1.000 Punkte und noch drei Würfel: Schwer und Mittel schreiben auf, Leicht würfelt weiter', STUFEN.map((x) => tut(x, lage([0, 0], '200', [[1, 1, 1, 2, 3, 4]]))), ['weiter', 'stopp', 'stopp']);
+  // Am Ziel rechnen alle richtig: 5.000 + 1.000 = 6.000 als Letzter der Runde – gewonnen.
+  gleich('reicht Aufhören zum Sieg, hört jede Stufe auf', STUFEN.map((x) => tut(x, lage([5000, 3000], '200', [[1, 1, 1, 2, 3, 4]], { starter: 1 }))), ['stopp', 'stopp', 'stopp']);
+  // Letzter Zug, 1.000 reichen nicht: Aufhören hieße verlieren.
+  gleich('letzter Zug und es reicht nicht: Keine Stufe gibt auf', STUFEN.map((x) => tut(x, lage([3000, 6200], '200', [[1, 1, 1, 2, 3, 4]], { ziel: 1, starter: 1 }))), ['weiter', 'weiter', 'weiter']);
+
+  // Nur Erlaubtes, mitten im Zug und mit jeder Karte.
+  setzeZufall(fester(77));
+  let erlaubt = true, lagen = 0;
+  for (let i = 0; i < 900 && erlaubt; i++) {
+    const s = neuesSpiel(2 + zufallsZahl(4), 0, true);
+    s.stand = s.stand.map(() => 50 * zufallsZahl(119));
+    zieheKarte(s, []);
+    for (let k = 0; k < 3 && erlaubt && !s.ende && s.dran === 0 && s.zug.phase === 'wahl'; k++) {
+      const w = bot.wahl(s, STUFEN[i % 3]);
+      const wahl = pruefeWahl(s, w.positionen);
+      erlaubt = !!wahl && erlaubteAktionen(s.zug.karte, s.zug.wuerfel - wahl.k, s.zug.klee).includes(w.aktion);
+      lagen++;
+      if (!erlaubt || !entscheide(s, w.positionen, w.aktion, []).ok) break;
+    }
+  }
+  check(`jede Stufe wählt nur Erlaubtes (${lagen} Lagen)`, erlaubt && lagen > 500, lagen);
+
+  // Grob nachgemessen, mit festem Zufall: Schwer schlägt Leicht deutlich (genau: README „Bots“, 26 %).
+  setzeZufall(fester(5));
+  let siege = 0;
+  const N = 60;
+  for (let p = 0; p < N; p++) {
+    const s = neuesSpiel(2, p % 2, false);
+    const b = neuerBot();
+    while (!s.ende) b.zug(s, [], undefined, s.dran === 0 ? 'leicht' : 'schwer');
+    if (s.ende.sieger.includes(0)) siege += 1 / s.ende.sieger.length;
+  }
+  check(`Leicht gewinnt gegen Schwer deutlich seltener als die Hälfte (${siege} von ${N})`, siege / N > 0.08 && siege / N < 0.42, siege / N);
   setzeZufall();
 }
 

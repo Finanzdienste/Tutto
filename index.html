@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#eef1f5" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#10141a" media="(prefers-color-scheme: dark)">
-<meta name="description" content="Tutto zusammen spielen: jeder am eigenen Handy, freie Plätze übernehmen Bots. Dazu ein Training gegen den Bot. Inoffizielle Umsetzung für die Familie.">
+<meta name="description" content="Tutto zusammen spielen: jeder am eigenen Handy, freie Plätze übernehmen Bots. Oder allein gegen Bots, auch ohne Internet. Inoffizielle Umsetzung für Familie und Freunde.">
 <!-- Vorschau, wenn die Einladung geteilt wird (WhatsApp & Co.) -->
 <meta property="og:type" content="website">
 <meta property="og:title" content="Tutto – komm an den Tisch">
@@ -27,16 +27,18 @@
 <!-- Würfel, Zeichen und Kartenbilder: eigene Zeichnungen -->
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
   <defs>
-    <symbol id="d1" viewBox="0 0 40 40"><rect class="wk" x="1.5" y="1.5" width="37" height="37" rx="8"/><g class="wa"><circle cx="20" cy="20" r="3.6"/></g></symbol>
-    <symbol id="d2" viewBox="0 0 40 40"><rect class="wk" x="1.5" y="1.5" width="37" height="37" rx="8"/><g class="wa"><circle cx="28.5" cy="11.5" r="3.6"/><circle cx="11.5" cy="28.5" r="3.6"/></g></symbol>
-    <symbol id="d3" viewBox="0 0 40 40"><rect class="wk" x="1.5" y="1.5" width="37" height="37" rx="8"/><g class="wa"><circle cx="28.5" cy="11.5" r="3.6"/><circle cx="20" cy="20" r="3.6"/><circle cx="11.5" cy="28.5" r="3.6"/></g></symbol>
-    <symbol id="d4" viewBox="0 0 40 40"><rect class="wk" x="1.5" y="1.5" width="37" height="37" rx="8"/><g class="wa"><circle cx="11.5" cy="11.5" r="3.6"/><circle cx="28.5" cy="11.5" r="3.6"/><circle cx="11.5" cy="28.5" r="3.6"/><circle cx="28.5" cy="28.5" r="3.6"/></g></symbol>
-    <symbol id="d5" viewBox="0 0 40 40"><rect class="wk" x="1.5" y="1.5" width="37" height="37" rx="8"/><g class="wa"><circle cx="11.5" cy="11.5" r="3.6"/><circle cx="28.5" cy="11.5" r="3.6"/><circle cx="20" cy="20" r="3.6"/><circle cx="11.5" cy="28.5" r="3.6"/><circle cx="28.5" cy="28.5" r="3.6"/></g></symbol>
-    <symbol id="d6" viewBox="0 0 40 40"><rect class="wk" x="1.5" y="1.5" width="37" height="37" rx="8"/><g class="wa"><circle cx="11.5" cy="11.5" r="3.6"/><circle cx="11.5" cy="20" r="3.6"/><circle cx="11.5" cy="28.5" r="3.6"/><circle cx="28.5" cy="11.5" r="3.6"/><circle cx="28.5" cy="20" r="3.6"/><circle cx="28.5" cy="28.5" r="3.6"/></g></symbol>
+    <symbol id="d1" viewBox="0 0 40 40"><rect class="ws" x="1.2" y="4" width="37.6" height="35.2" rx="9"/><rect class="wk" x="1.2" y=".8" width="37.6" height="35" rx="9"/><g class="wa"><circle cx="20" cy="18.3" r="3.6"/></g></symbol>
+    <symbol id="d2" viewBox="0 0 40 40"><rect class="ws" x="1.2" y="4" width="37.6" height="35.2" rx="9"/><rect class="wk" x="1.2" y=".8" width="37.6" height="35" rx="9"/><g class="wa"><circle cx="28.5" cy="9.8" r="3.6"/><circle cx="11.5" cy="26.8" r="3.6"/></g></symbol>
+    <symbol id="d3" viewBox="0 0 40 40"><rect class="ws" x="1.2" y="4" width="37.6" height="35.2" rx="9"/><rect class="wk" x="1.2" y=".8" width="37.6" height="35" rx="9"/><g class="wa"><circle cx="28.5" cy="9.8" r="3.6"/><circle cx="20" cy="18.3" r="3.6"/><circle cx="11.5" cy="26.8" r="3.6"/></g></symbol>
+    <symbol id="d4" viewBox="0 0 40 40"><rect class="ws" x="1.2" y="4" width="37.6" height="35.2" rx="9"/><rect class="wk" x="1.2" y=".8" width="37.6" height="35" rx="9"/><g class="wa"><circle cx="11.5" cy="9.8" r="3.6"/><circle cx="28.5" cy="9.8" r="3.6"/><circle cx="11.5" cy="26.8" r="3.6"/><circle cx="28.5" cy="26.8" r="3.6"/></g></symbol>
+    <symbol id="d5" viewBox="0 0 40 40"><rect class="ws" x="1.2" y="4" width="37.6" height="35.2" rx="9"/><rect class="wk" x="1.2" y=".8" width="37.6" height="35" rx="9"/><g class="wa"><circle cx="11.5" cy="9.8" r="3.6"/><circle cx="28.5" cy="9.8" r="3.6"/><circle cx="20" cy="18.3" r="3.6"/><circle cx="11.5" cy="26.8" r="3.6"/><circle cx="28.5" cy="26.8" r="3.6"/></g></symbol>
+    <symbol id="d6" viewBox="0 0 40 40"><rect class="ws" x="1.2" y="4" width="37.6" height="35.2" rx="9"/><rect class="wk" x="1.2" y=".8" width="37.6" height="35" rx="9"/><g class="wa"><circle cx="11.5" cy="9.8" r="3.6"/><circle cx="11.5" cy="18.3" r="3.6"/><circle cx="11.5" cy="26.8" r="3.6"/><circle cx="28.5" cy="9.8" r="3.6"/><circle cx="28.5" cy="18.3" r="3.6"/><circle cx="28.5" cy="26.8" r="3.6"/></g></symbol>
     <symbol id="z-haken" viewBox="0 0 16 16"><path d="M6.4 12.6 2.3 8.5l1.4-1.4 2.7 2.7 5.9-5.9 1.4 1.4z"/></symbol>
     <symbol id="z-kreuz" viewBox="0 0 16 16"><path d="m3.2 4.6 1.4-1.4L8 6.6l3.4-3.4 1.4 1.4L9.4 8l3.4 3.4-1.4 1.4L8 9.4l-3.4 3.4-1.4-1.4L6.6 8z"/></symbol>
     <symbol id="z-menue" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="2" rx="1"/><rect x="2" y="7" width="12" height="2" rx="1"/><rect x="2" y="11" width="12" height="2" rx="1"/></symbol>
     <symbol id="z-zurueck" viewBox="0 0 16 16"><path d="M9.7 2.6 4.3 8l5.4 5.4 1.4-1.4-4-4 4-4z"/></symbol>
+    <symbol id="z-rede" viewBox="0 0 16 16"><path d="M8 1.5c3.9 0 7 2.6 7 5.9s-3.1 5.9-7 5.9c-.7 0-1.4-.1-2-.2L2.4 14.8l.9-3.1C1.9 10.6 1 9.1 1 7.4 1 4.1 4.1 1.5 8 1.5z"/></symbol>
+    <symbol id="z-lernen" viewBox="0 0 16 16"><path d="M8 1 .5 5 8 9l6-3.2V10h1.5V5zM3 8.4v3.1C3 13 5.2 14.2 8 14.2s5-1.2 5-2.7V8.4L8 11z"/></symbol>
     <symbol id="z-bot" viewBox="0 0 16 16"><path d="M7.25 1h1.5v2H12a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.25zM5.5 6.25a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5zm5 0a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5zM5.5 10v1.25h5V10z"/></symbol>
     <symbol id="b-feuerwerk" viewBox="0 0 64 64">
       <g fill="none" stroke-width="3" stroke-linecap="round">
@@ -55,11 +57,12 @@
 <!-- ============ Startseite ============ -->
 <main class="seite" id="s-start">
   <header class="marke">
-    <div class="marke-wuerfel" aria-hidden="true">
-      <svg><use href="#d1"/></svg><svg><use href="#d5"/></svg><svg><use href="#d3"/></svg>
-    </div>
     <h1>Tutto</h1>
-    <p>Würfeln, Karten ziehen, rechtzeitig aufhören.</p>
+    <!-- Sechs echte Würfel zum Antippen: zeigt, was in einem Wurf zählt (js/app.js „Becher“). -->
+    <button type="button" class="becher" id="becher" aria-describedby="marke-zeile" aria-label="Sechs Würfel. Antippen würfelt neu.">
+      <svg aria-hidden="true"><use href="#d1"/></svg><svg aria-hidden="true"><use href="#d5"/></svg><svg aria-hidden="true"><use href="#d3"/></svg><svg aria-hidden="true"><use href="#d3"/></svg><svg aria-hidden="true"><use href="#d3"/></svg><svg aria-hidden="true"><use href="#d6"/></svg>
+    </button>
+    <p id="marke-zeile" aria-live="polite">Würfeln, Karten ziehen, rechtzeitig aufhören.</p>
   </header>
 
   <section class="appband" id="app-band" aria-labelledby="app-band-h" hidden>
@@ -72,13 +75,22 @@
   <section class="kachel betont" id="start-zurueck" hidden>
     <h2 id="start-zurueck-titel">Dein Tisch läuft noch</h2>
     <p class="klein" id="start-zurueck-text"></p>
-    <div class="reihe">
+    <div class="reihe" id="start-zurueck-reihe">
       <button type="button" class="knopf haupt" id="start-zurueck-knopf">Zurück an den Tisch</button>
-      <button type="button" class="knopf schmal" id="start-vergessen" aria-label="Diesen Tisch vergessen">Vergessen</button>
+      <button type="button" class="knopf schmal" id="start-vergessen">Vergessen</button>
     </div>
   </section>
 
-  <section class="kachel" aria-labelledby="start-zusammen-h">
+  <section class="kachel betont" id="start-neu" aria-labelledby="start-neu-h" hidden>
+    <h2 id="start-neu-h">Neu bei Tutto?</h2>
+    <p class="klein">Die erste Runde spielst du geführt. Das dauert zwei Minuten.</p>
+    <div class="reihe">
+      <button type="button" class="knopf haupt" id="start-neu-knopf">Zeig mir, wie es geht</button>
+      <button type="button" class="knopf schmal" id="start-neu-weg">Kenn ich</button>
+    </div>
+  </section>
+
+  <section class="kachel" id="start-zusammen" aria-labelledby="start-zusammen-h">
     <h2 id="start-zusammen-h">Zusammen spielen</h2>
     <p class="klein">Jeder am eigenen Handy, zwei bis sechs am Tisch. Freie Plätze übernehmen Bots.</p>
     <p class="namezeile" id="name-zeile" hidden>Du spielst als <b id="name-anzeige"></b> <button type="button" class="textknopf" id="name-aendern">Ändern</button></p>
@@ -95,18 +107,25 @@
     <p class="meldung" id="start-meldung" role="alert" hidden></p>
   </section>
 
-  <section class="kachel" aria-labelledby="start-training-h">
-    <h2 id="start-training-h">Training</h2>
-    <p class="klein">Allein gegen den Bot, geht ohne Internet.<span data-coach hidden> Nach jeder Entscheidung sagt dir der Coach, ob sie optimal war.</span></p>
-    <button type="button" class="knopf" id="training-knopf">Training starten</button>
-  </section>
+  <div class="zwei">
+    <button type="button" class="feldknopf" id="bots-knopf">
+      <svg aria-hidden="true"><use href="#z-bot"/></svg>
+      <b>Gegen Bots</b><small id="bots-knopf-klein">Allein, auch ohne Internet</small>
+    </button>
+    <button type="button" class="feldknopf" id="tutorial-knopf">
+      <svg aria-hidden="true"><use href="#z-lernen"/></svg>
+      <b>So geht’s</b><small>Die erste Runde, geführt</small>
+    </button>
+  </div>
+
+  <button type="button" class="knopf mitbild" id="einladen-knopf"><svg aria-hidden="true"><use href="#z-rede"/></svg><span>Freunde einladen</span></button>
 
   <div class="reihe mitte">
     <button type="button" class="textknopf" data-blatt="blatt-regeln">Regeln und Karten</button>
     <button type="button" class="textknopf" id="start-installieren" hidden>Als App installieren</button>
     <button type="button" class="textknopf" id="was-tobi-sieht" hidden>Was Tobi sieht</button>
   </div>
-  <footer class="fuss">Inoffizielle Umsetzung für die Familie. Tutto ist ein Spiel von Abacusspiele, mit dem Verlag hat diese App nichts zu tun. <span id="fassung"></span></footer>
+  <footer class="fuss">Inoffizielle Umsetzung für Familie und Freunde. Tutto ist ein Spiel von Abacusspiele, mit dem Verlag hat diese App nichts zu tun. <span id="fassung"></span></footer>
 </main>
 
 <!-- ============ Lobby ============ -->
@@ -129,14 +148,21 @@
     <h2 id="lobby-plaetze-h">Am Tisch</h2>
     <ul class="plaetze" id="lobby-plaetze"></ul>
     <div class="reihe">
-      <button type="button" class="knopf haupt" id="lobby-einladen">Einladen</button>
-      <button type="button" class="knopf" id="lobby-bot">Bot dazusetzen</button>
+      <button type="button" class="knopf haupt" id="lobby-einladen">Freunde einladen</button>
+      <button type="button" class="knopf" id="lobby-bot">Bot dazu</button>
     </div>
-    <p class="klein" id="lobby-link" hidden></p>
   </section>
 
   <button type="button" class="knopf haupt gross" id="lobby-start">Spiel starten</button>
   <p class="klein mitte" id="lobby-hinweis"></p>
+  <section class="kachel" id="lobby-neu" aria-labelledby="lobby-neu-h" hidden>
+    <h2 id="lobby-neu-h">Neu bei Tutto?</h2>
+    <p class="klein" id="lobby-neu-text"></p>
+    <div class="reihe">
+      <button type="button" class="knopf" id="lobby-neu-knopf">Zeig mir, wie es geht</button>
+      <button type="button" class="knopf schmal" id="lobby-neu-weg">Kenn ich</button>
+    </div>
+  </section>
   <div class="reihe mitte">
     <button type="button" class="textknopf" data-blatt="blatt-regeln">Regeln und Karten</button>
     <button type="button" class="textknopf" id="lobby-verlassen">Tisch verlassen</button>
@@ -144,9 +170,20 @@
   </div>
 </main>
 
-<!-- ============ Spieltisch (Training und Online) ============ -->
+<!-- ============ Spieltisch (gegen Bots, online, Tutorial) ============ -->
 <main class="seite" id="s-spiel" hidden>
-  <header class="spielkopf">
+  <!-- Das Tutorial steht an der Stelle der Kopfzeile: oben lesen, unten tun (js/tutorial.js). -->
+  <section class="tutor" id="tutor" aria-labelledby="tutor-titel" hidden>
+    <div class="tutor-kopf">
+      <span id="tutor-nr"></span>
+      <button type="button" class="textknopf" id="tutor-raus">Beenden</button>
+    </div>
+    <div class="tutor-balken" aria-hidden="true"><i id="tutor-balken"></i></div>
+    <h2 id="tutor-titel"></h2>
+    <p id="tutor-text" aria-live="polite"></p>
+  </section>
+
+  <header class="spielkopf" id="spielkopf">
     <p class="ansage" id="ansage" aria-live="polite"><b id="ansage-runde">Runde 1</b> <span id="ansage-text"></span></p>
     <button type="button" class="rund" id="menue-knopf" aria-label="Menü öffnen"><svg aria-hidden="true"><use href="#z-menue"/></svg></button>
   </header>
@@ -154,23 +191,29 @@
 
   <section class="tafel" id="tafel" aria-label="Spielstand"></section>
 
-  <section class="tisch" aria-label="Karte und Punkte im Zug">
-    <div class="karte" id="karte" data-art="leer" aria-live="polite"></div>
-    <div class="zugstand">
-      <span class="lab">Im Zug</span>
-      <span class="zugpunkte" id="zugpunkte">0</span>
-      <span class="zughinweis" id="zughinweis"></span>
-    </div>
-  </section>
+  <!-- Der Filz: Karte, Punkte im Zug und Würfel liegen auf einer Fläche. -->
+  <div class="filz" id="filz">
+    <section class="tisch" aria-label="Karte und Punkte im Zug">
+      <div class="karte" id="karte" data-art="leer" aria-live="polite"></div>
+      <div class="zugstand">
+        <span class="lab">Im Zug</span>
+        <span class="zugpunkte" id="zugpunkte">0</span>
+        <span class="zughinweis" id="zughinweis"></span>
+      </div>
+    </section>
 
-  <section class="wuerfelfeld" aria-label="Würfel">
-    <div class="seite-reihe"><span>Zur Seite</span><span class="seite-wuerfel" id="seite"></span></div>
-    <div class="wurf" id="wurf" role="group" aria-label="Wurf"></div>
-    <div class="wurf-fuss">
-      <p class="klein" id="wurf-hinweis" aria-live="polite"></p>
-      <button type="button" class="textknopf" id="alle-knopf" hidden>Alles Gültige</button>
-    </div>
-  </section>
+    <section class="wuerfelfeld" aria-label="Würfel">
+      <div class="seite-reihe"><span>Zur Seite</span><span class="seite-wuerfel" id="seite"></span></div>
+      <div class="wurf-rahmen">
+        <div class="wurf" id="wurf" role="group" aria-label="Wurf"></div>
+        <p class="stempel" id="stempel" aria-hidden="true" hidden></p>
+      </div>
+      <div class="wurf-fuss">
+        <p id="wurf-hinweis" aria-live="polite"></p>
+        <button type="button" class="textknopf" id="alle-knopf" hidden>Alles Gültige</button>
+      </div>
+    </section>
+  </div>
 
   <section class="knoepfe" id="knoepfe" aria-label="Dein Zug">
     <button type="button" class="knopf" id="k-links" hidden>Aufhören<small id="k-links-klein">&nbsp;</small></button>
@@ -202,12 +245,13 @@
 
     <div class="gruppe" id="menue-spieler" hidden><span class="lab">Am Tisch</span>
       <ul class="plaetze" id="menue-plaetze"></ul>
-      <button type="button" class="breit" id="menue-einladen">Einladung teilen</button>
-      <p class="klein" id="menue-link" hidden></p>
+      <button type="button" class="breit" id="menue-einladen">Freunde einladen</button>
     </div>
 
+    <p class="klein" id="menue-gegner" hidden></p>
     <button type="button" class="breit haupt" id="neu-knopf" hidden>Neues Spiel</button>
     <p class="klein" id="neu-frage" hidden>Das laufende Spiel geht dabei verloren. <button type="button" class="textknopf" id="neu-ja">Ja, neu anfangen</button></p>
+    <button type="button" class="breit" id="menue-bots" hidden>Andere Stufe oder mehr Bots</button>
     <button type="button" class="breit" data-blatt="blatt-regeln">Regeln und Karten</button>
 
     <div class="gruppe"><span class="lab" id="tempo-lab">Tempo, wenn andere würfeln</span>
@@ -217,13 +261,13 @@
         <button type="button" class="chip" data-tempo="sofort" aria-pressed="false" id="tempo-sofort">Sofort</button>
       </div>
     </div>
-    <div class="gruppe" id="menue-vibration"><span class="lab" id="vib-lab">Vibrieren, wenn du dran bist</span>
+    <div class="gruppe" id="menue-vibration"><span class="lab" id="vib-lab">Vibration</span>
       <div class="wahl" role="group" aria-labelledby="vib-lab">
         <button type="button" class="chip" data-vib="an" aria-pressed="true">An</button>
         <button type="button" class="chip" data-vib="aus" aria-pressed="false">Aus</button>
       </div>
     </div>
-    <div class="gruppe" id="menue-bilanz" hidden><span class="lab">Deine Bilanz im Training</span>
+    <div class="gruppe" id="menue-bilanz" hidden><span class="lab">Deine Bilanz gegen Bots</span>
       <div class="zahlen"><div><b id="bil-spiele">0</b><span>Spiele</span></div><div><b id="bil-siege">0</b><span>Siege</span></div><div><b id="bil-quote">–</b><span>optimal entschieden</span></div></div>
     </div>
 
@@ -236,22 +280,33 @@
 
   <div class="blatt" id="blatt-regeln" role="dialog" aria-modal="true" aria-labelledby="regeln-h" hidden>
     <div class="blatt-kopf"><h2 id="regeln-h">Regeln und Karten</h2><button type="button" class="rund" data-zu aria-label="Schließen"><svg aria-hidden="true"><use href="#z-kreuz"/></svg></button></div>
+    <ul class="werte" aria-label="Was die Würfel zählen">
+      <li><span class="wuerfel"><svg aria-hidden="true"><use href="#d1"/></svg></span><b>100</b></li>
+      <li><span class="wuerfel"><svg aria-hidden="true"><use href="#d5"/></svg></span><b>50</b></li>
+      <li><span class="wuerfel"><svg aria-hidden="true"><use href="#d1"/></svg><svg aria-hidden="true"><use href="#d1"/></svg><svg aria-hidden="true"><use href="#d1"/></svg></span><b>1.000</b></li>
+      <li><span class="wuerfel"><svg aria-hidden="true"><use href="#d4"/></svg><svg aria-hidden="true"><use href="#d4"/></svg><svg aria-hidden="true"><use href="#d4"/></svg></span><b>400</b></li>
+    </ul>
     <ul class="regeln">
       <li><b>Ziel</b><span>Wer 6.000 Punkte aufschreibt, löst das Ende aus. Die Runde wird noch zu Ende gespielt, dann gewinnt der höchste Stand.</span></li>
       <li><b>Würfel</b><span>Einzeln zählen nur die 1 (100) und die 5 (50). Drei gleiche in einem Wurf sind ein Drilling: drei 1er 1.000, sonst Augenzahl mal 100.</span></li>
       <li><b>Zug</b><span>Karte ziehen, würfeln. Nach jedem Wurf muss mindestens ein gültiger Würfel zur Seite. Dann hörst du auf und schreibst die Punkte auf, oder du würfelst mit dem Rest weiter.</span></li>
       <li><b>Niete</b><span>Ein Wurf ohne gültigen Würfel. Alle Punkte dieses Zugs sind weg.</span></li>
       <li><b>Tutto</b><span>Alle sechs Würfel liegen zur Seite. Jetzt zählt die Karte, und du darfst aufhören oder eine neue Karte ziehen und mit sechs Würfeln weitermachen.</span></li>
-      <li><b>Bonus</b><span>200 bis 600 Punkte dazu, aber nur bei einem Tutto.</span></li>
-      <li><b>×2</b><span>Ein Tutto verdoppelt alle Punkte dieses Zugs.</span></li>
-      <li><b>Stop</b><span>Der Zug ist sofort vorbei, die Punkte dieses Zugs verfallen.</span></li>
-      <li><b>Feuerwerk</b><span>Es wird gewürfelt, bis eine Niete kommt, und immer alles Gültige zur Seite gelegt. Die Punkte bleiben dir.</span></li>
-      <li><b>Plus/Minus</b><span>Aufhören ist verboten. Ein Tutto bringt genau 1.000 Punkte, und wer vorn liegt, verliert sofort 1.000 (bei Gleichstand alle Führenden). Liegst du selbst allein vorn, verliert niemand etwas.</span></li>
-      <li><b>Straße</b><span>Aufhören ist verboten. Jeder Wurf muss eine Zahl bringen, die noch fehlt. Alle sechs Zahlen bringen 2.000 Punkte und zählen als Tutto.</span></li>
-      <li><b>Kleeblatt</b><span>Aufhören ist verboten. Zwei Tuttos hintereinander gewinnen sofort das Spiel.</span></li>
     </ul>
-    <p class="klein"><b>Am Online-Tisch</b> liegt ein Stapel mit 56 Karten: 25 Bonus, 10 Stop, je 5 ×2, Feuerwerk, Plus/Minus und Straße, 1 Kleeblatt. Ist er durch, wird neu gemischt. Wer anfängt, wird ausgelost und wechselt von Partie zu Partie. Bots spielen so gut, wie die Rechnung es hergibt.</p>
-    <p class="klein"><b>Im Training</b> wird der Stapel vor jeder Karte neu gemischt.<span data-coach hidden> Nur so stimmt die Bewertung des Coachs genau, sonst müsste man Karten zählen.</span></p>
+    <h3 class="zwischen">Die Karten</h3>
+    <ul class="kartenliste">
+      <li><span class="karte klein" data-art="bonus" aria-hidden="true"><span class="k-gross">300</span></span><p><b>Bonus</b>200 bis 600 Punkte dazu, aber nur bei einem Tutto.</p></li>
+      <li><span class="karte klein" data-art="x2" aria-hidden="true"><span class="k-gross">×2</span></span><p><b>×2</b>Ein Tutto verdoppelt alle Punkte dieses Zugs.</p></li>
+      <li><span class="karte klein" data-art="stop" aria-hidden="true"><span class="k-gross">STOP</span></span><p><b>Stop</b>Der Zug ist sofort vorbei, die Punkte dieses Zugs verfallen.</p></li>
+      <li><span class="karte klein" data-art="feuerwerk" aria-hidden="true"><svg class="k-bild"><use href="#b-feuerwerk"/></svg></span><p><b>Feuerwerk</b>Es wird gewürfelt, bis eine Niete kommt, und immer alles Gültige zur Seite gelegt. Die Punkte bleiben dir.</p></li>
+      <li><span class="karte klein" data-art="plusminus" aria-hidden="true"><span class="k-gross">±</span></span><p><b>Plus/Minus</b>Aufhören ist verboten. Ein Tutto bringt genau 1.000 Punkte, und wer vorn liegt, verliert sofort 1.000 (bei Gleichstand alle Führenden). Liegst du selbst allein vorn, verliert niemand etwas.</p></li>
+      <li><span class="karte klein" data-art="strasse" aria-hidden="true"><span class="k-gross">1–6</span></span><p><b>Straße</b>Aufhören ist verboten. Jeder Wurf muss eine Zahl bringen, die noch fehlt. Alle sechs Zahlen bringen 2.000 Punkte und zählen als Tutto.</p></li>
+      <li><span class="karte klein" data-art="kleeblatt" aria-hidden="true"><svg class="k-bild"><use href="#b-klee"/></svg></span><p><b>Kleeblatt</b>Aufhören ist verboten. Zwei Tuttos hintereinander gewinnen sofort das Spiel.</p></li>
+    </ul>
+    <h3 class="zwischen">In dieser App</h3>
+    <p class="klein"><b>Am Online-Tisch</b> liegt ein Stapel mit 56 Karten: 25 Bonus, 10 Stop, je 5 ×2, Feuerwerk, Plus/Minus und Straße, 1 Kleeblatt. Ist er durch, wird neu gemischt. Wer anfängt, wird ausgelost und wechselt von Partie zu Partie.</p>
+    <p class="klein"><b>Bots</b> gibt es in drei Stufen. Leicht zockt viel zu lange, Mittel etwas zu lange, Schwer rechnet jede Entscheidung durch. Am Tisch stellt der Gastgeber die Stufe in der Lobby ein.</p>
+    <p class="klein"><b>Gegen Bots</b> wird der Stapel vor jeder Karte neu gemischt.<span data-coach hidden> Nur so stimmt die Bewertung des Coachs genau, sonst müsste man Karten zählen.</span></p>
     <p class="klein">Diese App ist eine inoffizielle Umsetzung. Tutto ist ein Spiel von Abacusspiele: <a href="https://abacusspiele.de/wp-content/uploads/2024/08/Tutto2024_Regel_DE_080524_klein.pdf" target="_blank" rel="noopener">die Spielregel des Verlags (PDF)</a>.</p>
   </div>
 
@@ -271,7 +326,7 @@
         <li><span><b>Zum Startbildschirm hinzufügen</b> wählen (manchmal heißt es „App installieren“)</span></li>
         <li><span>Mit <b>Installieren</b> bestätigen</span></li>
       </ol>
-      <p class="klein">Danach liegt Tutto bei deinen Apps. Name, Tisch und Training nimmt es mit.</p>
+      <p class="klein">Danach liegt Tutto bei deinen Apps. Dein Name, dein Tisch und dein angefangenes Spiel sind noch da.</p>
       <p class="klein">Samsung Internet: unten rechts auf die drei Striche, dann „Seite hinzufügen zu“ und „Startbildschirm“. Fehlt der Menüpunkt, läuft die Seite gerade in einer anderen App – dann erst im Browser öffnen.</p>
     </div>
     <div class="gruppe" id="inst-ios"><span class="lab">iPhone und iPad</span>
@@ -287,7 +342,7 @@
 
   <div class="blatt" id="blatt-tobi" role="dialog" aria-modal="true" aria-labelledby="tobi-h" hidden>
     <div class="blatt-kopf"><h2 id="tobi-h">Darf Tobi sehen, wie du spielst?</h2><button type="button" class="rund" data-zu aria-label="Schließen"><svg aria-hidden="true"><use href="#z-kreuz"/></svg></button></div>
-    <p>Tobi hat diese App gebaut. Mit deinem Okay sieht er in seiner Übersicht mit deinem Namen: wann und wie lange du Tutto offen hast, ob du trainierst oder am Tisch sitzt, und wie deine Partien ausgehen.</p>
+    <p>Tobi hat diese App gebaut. Mit deinem Okay sieht er in seiner Übersicht mit deinem Namen: wann und wie lange du Tutto offen hast, ob du gegen Bots spielst oder am Tisch sitzt, und wie deine Partien ausgehen.</p>
     <p class="klein">Einzelne Würfe sieht er nicht, und nichts über die anderen an deinem Tisch. Ohne dein Okay sieht er nur Zahlen ohne Namen: auf wie vielen Geräten Tutto am Tag offen war und wie viele Partien es gab.</p>
     <p class="klein" id="tobi-jetzt" hidden></p>
     <div class="reihe">
@@ -295,6 +350,41 @@
       <button type="button" class="knopf" id="tobi-nein">Lieber nicht</button>
     </div>
     <p class="klein">Ändern kannst du das jederzeit: auf der Startseite ganz unten unter „Was Tobi sieht“. „Lieber nicht“ löscht auch, was er schon hat.</p>
+  </div>
+
+  <div class="blatt" id="blatt-bots" role="dialog" aria-modal="true" aria-labelledby="bots-h" hidden>
+    <div class="blatt-kopf"><h2 id="bots-h">Gegen Bots</h2><button type="button" class="rund" data-zu aria-label="Schließen"><svg aria-hidden="true"><use href="#z-kreuz"/></svg></button></div>
+    <button type="button" class="knopf haupt" id="bots-weiter" hidden>Weiterspielen<small id="bots-weiter-klein">&nbsp;</small></button>
+    <div class="gruppe"><span class="lab" id="bots-stufe-lab">Wie stark sollen sie spielen?</span>
+      <div class="stufen" id="bots-stufen" role="radiogroup" aria-labelledby="bots-stufe-lab"></div>
+    </div>
+    <div class="gruppe"><span class="lab" id="bots-zahl-lab">Wie viele Bots?</span>
+      <div class="wahl" role="group" aria-labelledby="bots-zahl-lab">
+        <button type="button" class="chip" data-bots="1" aria-pressed="true">Einer</button>
+        <button type="button" class="chip" data-bots="2" aria-pressed="false">Zwei</button>
+        <button type="button" class="chip" data-bots="3" aria-pressed="false">Drei</button>
+      </div>
+    </div>
+    <p class="klein" id="bots-coach" data-coach hidden>Gegen einen einzelnen Bot bewertet der Coach jede deiner Entscheidungen.</p>
+    <button type="button" class="knopf" id="bots-start">Neues Spiel</button>
+    <p class="klein" id="bots-frage" hidden>Das laufende Spiel geht dabei verloren.</p>
+  </div>
+
+  <div class="blatt" id="blatt-stufe" role="dialog" aria-modal="true" aria-labelledby="stufe-h" hidden>
+    <div class="blatt-kopf"><h2 id="stufe-h">Bot</h2><button type="button" class="rund" data-zu aria-label="Schließen"><svg aria-hidden="true"><use href="#z-kreuz"/></svg></button></div>
+    <div class="stufen" id="stufe-stufen" role="radiogroup" aria-label="Wie stark spielt dieser Bot?"></div>
+    <button type="button" class="breit warn" id="stufe-entfernen">Vom Tisch nehmen</button>
+  </div>
+
+  <div class="blatt" id="blatt-einladen" role="dialog" aria-modal="true" aria-labelledby="einladen-h" hidden>
+    <div class="blatt-kopf"><h2 id="einladen-h">Freunde einladen</h2><button type="button" class="rund" data-zu aria-label="Schließen"><svg aria-hidden="true"><use href="#z-kreuz"/></svg></button></div>
+    <p class="klein" id="einladen-wozu"></p>
+    <p class="nachricht" id="einladen-nachricht"><span id="einladen-text"></span> <span class="link" id="einladen-link"></span></p>
+    <a class="knopf gruen mitbild" id="einladen-whatsapp" href="https://wa.me/" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#z-rede"/></svg><span>Per WhatsApp schicken</span></a>
+    <div class="reihe">
+      <button type="button" class="knopf" id="einladen-teilen" hidden>Anders teilen</button>
+      <button type="button" class="knopf" id="einladen-kopieren">Link kopieren</button>
+    </div>
   </div>
 
   <div class="blatt" id="blatt-ende" role="dialog" aria-modal="true" aria-labelledby="ende-h" hidden>
