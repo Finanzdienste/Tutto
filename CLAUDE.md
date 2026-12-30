@@ -100,8 +100,13 @@ Aufbau stehen ausführlich in README.md: vor größeren Änderungen den passende
 - Wie stark die Stufen der Bots sind, eine Viertelstunde: `node werkzeug/stufen.mjs 2500` (README „Bots“).
 
 ## Regeln für Änderungen
-- Nach jeder Änderung an einer Datei aus `SHELL` (sw.js): `VERSION` in `sw.js` und `FASSUNG` in `js/app.js`
-  zusammen hochzählen (t2, t3, …); neue Dateien in `SHELL`. `tests/test-app.mjs` prüft beides.
+- Nach jeder Änderung an einer Datei aus `SHELL` (sw.js): `VERSION` in `sw.js`, `FASSUNG` in `js/app.js` und
+  `TUTTO.fassung` oben in `index.html` zusammen hochzählen (t2, t3, …); neue Dateien in `SHELL`. `tests/test-app.mjs`
+  prüft beides.
+- Updates treffen Geräte, die schon eine Fassung haben (README „Ohne Netz“, der Fehler von t4): Seite und Code müssen
+  immer aus derselben Fassung kommen. Wer an `sw.js`, am Kopf von `index.html` oder am Start der App etwas ändert,
+  lässt `tests/test-update.mjs` laufen. Nach dem Veröffentlichen auch mit einem Browser nachsehen, der die vorige
+  Fassung schon im Vorrat hat – ein frischer merkt nichts.
 - Verhalten ändert sich → Tests anpassen oder ergänzen. Die Browsertests lesen Texte und Kennungen
   (`#warte-text`, `#k-rechts`, `[data-pos]` …).
 - Tutto soll sich wie eine richtige App anfühlen, die man aufs Handy lädt (Tobi, 30.12.2026; README „Als App

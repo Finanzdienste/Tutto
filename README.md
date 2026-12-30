@@ -45,7 +45,8 @@ denen, die in der App „Okay“ gesagt haben (siehe „Was Tobi von der Nutzung
 Und abends: „Lass mal in die app noch ne Knopf einbauen "Einen Freund einladen" oder so mit dem sie ihre Freunde
 per WhatsApp einladen können. Und man soll natürlich auch gegen bots auf verschiedener schwierigkeitsstufe usw
 spielen können. Und es soll natürlich ein tutorial geben und alles soll so richtig smooth und gut durchdesigned
-sein und so“. Daraus wurde Fassung t4:
+sein und so“. Daraus wurden die Fassungen t4 bis t6 (t5: mit einem Tipp Tisch und Einladung; t6: Updates, siehe
+„Ohne Netz“):
 
 | Tobi | Was daraus wurde | Mehr |
 |---|---|---|
@@ -148,7 +149,7 @@ Auf dem Handy liegt (localStorage): `tutto.ich` (Kennung und Name), `tutto.tisch
 `offen` eine Einladung, die noch auf Netz wartet), `tutto.ort` (wohin die App nach dem Neuladen zurückgeht),
 `tutto.einst` (Tempo, Vibration, Stufe und Zahl der Bots), `tutto.training`, `tutto.coach`, `tutto.app` (ob die
 Startseite das Installieren noch anbietet), `tutto.tutorial` (`fertig` oder `weg`: durchgespielt oder abgewinkt),
-`tutto.da` (die App war schon einmal offen), `tutto.melden` (die Antwort auf „Darf Tobi sehen, wie du spielst?“,
+`tutto.da` (die App war schon einmal offen), `tutto.fassung` (welche Fassung zuletzt lief), `tutto.melden` (die Antwort auf „Darf Tobi sehen, wie du spielst?“,
 eine eigene zufällige Kennung fürs Melden und was noch nicht hinausgegangen ist).
 Nur gelesen, nie geschrieben: ob `apps.pass.v1` da ist – der Schlüssel gehört „Meine Apps“ und heißt hier
 „Tobis Gerät“ (siehe „Training und Coach“).
@@ -476,7 +477,7 @@ App-Übersicht und in den Einstellungen des Handys steht ([web.dev: WebAPKs](htt
   Würfel lassen sich nicht markieren; die Leiste des Handys nimmt die Farbe der Seite an; Blätter lassen sich
   am Kopf nach unten wegziehen, und die Zurück-Taste von Android schließt erst das Blatt (`CloseWatcher`, Chrome
   ab 126, Samsung Internet ab 28 – anderswo schließt das Kreuz).
-- Neue Fassungen: Die Seite in der App holt sich der Service Worker beim Start (ein Neuladen, siehe „Ohne
+- Neue Fassungen: Holt sich der Service Worker nach dem Start, dann lädt sich die App einmal neu (siehe „Ohne
   Netz“). Was im Manifest steht (Name, Symbol, Kurzbefehl), übernimmt Chrome für ein installiertes Paket erst
   später – es sieht höchstens alle 24 Stunden nach und tauscht das Paket, wenn die App zu ist und das Handy am
   Strom und im WLAN hängt ([web.dev: Manifest updates](https://web.dev/articles/manifest-updates)).
@@ -500,8 +501,13 @@ installierte Paket, das iPhone.
 
 ## Ohne Netz
 
-- App-Hülle im Vorrat von `sw.js` (alle Module, Schriften, Symbole). Seitenaufrufe erst Netz, sonst Vorrat;
-  alles andere aus dem Vorrat. Das Spiel gegen Bots (alle Stufen) und das Tutorial laufen ohne Netz ganz normal.
+- Die App liegt im Vorrat von `sw.js` (Seite, Module, Schriften, Symbole) und geht immer von dort auf – ohne Netz,
+  und bei schlechtem Netz genauso schnell. Das Spiel gegen Bots (alle Stufen) und das Tutorial laufen ohne Netz
+  ganz normal.
+- **Eine neue Fassung** holt der Browser von selbst, nachdem die App aufgegangen ist: Der neue Worker füllt seinen
+  Vorrat, übernimmt, und die App lädt sich einmal neu – sie kommt dort wieder an, wo man war. Man sieht also ein
+  paar Sekunden lang die alte Fassung, dann die neue, nie eine Mischung. In den Vorrat kommt nur eine vollständige
+  Auslieferung: Tragen Seite und Code nicht dieselbe Fassung wie der Worker, bleibt der alte.
 - Der Online-Tisch braucht Netz. Ohne sagt die Startseite das in einem Satz; am Tisch steht oben „Keine
   Verbindung. Ich versuche es weiter.“, und die angefangene Aktion geht von selbst hinaus, sobald Netz da ist.
   Eine Einladung, die ohne Netz aufgeht, wird vorgemerkt (siehe „Freunde einladen“).
@@ -511,7 +517,16 @@ installierte Paket, das iPhone.
 - Was die App an Tobis Übersicht meldet, bleibt ohne Netz auf dem Gerät und geht von selbst nach (siehe „Was
   Tobi von der Nutzung sieht“).
 
-Geprüft in `tests/test-offline.mjs` (Server wirklich abgeschaltet).
+**Der Fehler von t4** (30.12.2026, nach etwa 45 Minuten behoben): Bis t5 kam die Seite „erst vom Netz“, der Code aber
+aus dem Vorrat. Beim ersten Öffnen nach einem Update lief so die neue Seite mit dem alten Code. Solange nur etwas
+dazukam, fiel das nicht auf; t4 nahm aber Knöpfe weg, die der alte Code suchte – die Startseite war tot, bis man
+die App ein zweites Mal öffnete. Gefunden mit einem Browser, der t3 schon im Vorrat hatte; die übliche Live-Prüfung
+mit frischen Browsern merkt so etwas nicht. Behoben in t6 auf beiden Seiten: Der neue Worker liefert Seite und Code
+aus einem Guss, und für Geräte, die noch einen Worker bis t5 haben, sieht index.html ganz oben nach. Liegt dort noch
+der Vorrat einer älteren Fassung, zeigt sie deren Seite, bis der neue Worker übernimmt.
+
+Geprüft in `tests/test-offline.mjs` (Server wirklich abgeschaltet) und `tests/test-update.mjs` (Updates mit echtem
+Service Worker: von einer Fassung bis t5, auf die nächste, halb ausgeliefert, weggeräumter Vorrat, ohne Netz).
 
 ## Tests
 
@@ -532,6 +547,7 @@ Geprüft in `tests/test-offline.mjs` (Server wirklich abgeschaltet).
 | `test-training` | gegen Bots im Browser mit vorgegebenen Karten und Würfen: Stufen, ein bis drei Bots, Weiterspielen, Überspringen; auf Tobis Gerät sagt der Coach, was der Solver sagt; alle anderen spielen ohne Coach |
 | `test-melden` | was an Tobis Übersicht geht: die Frage, „Okay“ und „Lieber nicht“, eine Partie am Tisch, Spiele gegen Bots, ohne Netz, verlorene Antwort, nichts doppelt, nichts von Testgeräten |
 | `test-online` | vier Handys im Browser: Einladung, Lobby, Bots und ihre Stufe, Partie, jemand ist weg, Einsteigen, Ergebnis, nochmal, Verlassen |
+| `test-update` | eine neue Fassung auf Geräten, die schon eine haben: nie zwei gemischt, kein Fehler, Name und Stand bleiben |
 | `test-offline` | App, Tutorial, Bots in jeder Stufe und Coach ohne Server; Link kopieren; gemerkter Name, Anleitung zum Installieren und Kurzbefehl ohne Netz; Meldungen bleiben auf dem Gerät |
 
 Die Browsertests laufen am Handyformat 360 × 740 und prüfen, dass nichts über den Rand ragt.
@@ -539,7 +555,8 @@ Die Browsertests laufen am Handyformat 360 × 740 und prüfen, dass nichts über
 ## Veröffentlichen
 
 1. Tests und Linter grün.
-2. Hat sich eine Datei aus `SHELL` geändert: `VERSION` in `sw.js` und `FASSUNG` in `js/app.js` hochzählen.
+2. Hat sich eine Datei aus `SHELL` geändert: `VERSION` in `sw.js`, `FASSUNG` in `js/app.js` und `TUTTO.fassung` oben
+   in `index.html` hochzählen (`test-app` vergleicht alle drei).
 3. Sieht die App deutlich anders aus: `node werkzeug/bilder.mjs` (Bilder für den Installieren-Dialog).
 4. Push auf `main`; GitHub Pages liefert aus. Live prüfen: `sw.js` laden und `VERSION` vergleichen.
 5. Hat sich `supabase/tutto.sql` geändert: über den Supabase-Connector als Migration einspielen (nach grünem
@@ -602,6 +619,21 @@ Stand 30.12.2026 (Fassung t3, Coach nur bei Tobi und „Was Tobi von der Nutzung
   der Probetisch – die Tabellen der Nutzung waren wieder leer.
 - Nicht geprüft: ein echtes Handy, und die Karte in „Meine Apps“ mit echten Daten – dafür braucht es Tobis
   Passwort (dort geprüft: die ausgelieferte Seite mit erfundenen Zahlen, siehe README im Repo Apps).
+
+Stand 30.12.2026 (Fassungen t4 bis t6: Freunde einladen, Bots in drei Stufen, Tutorial, Gestaltung):
+
+- Am Server der Tische hat sich nichts geändert, keine Migration.
+- t5 an der Live-Adresse mit zwei Handys im Browser (360 × 740, ohne Testschalter, mit aller Bewegung): Vorrat mit 26
+  Dateien; Becher; Nachricht für WhatsApp von der Startseite und vom Tisch; Tutorial ganz durch bis 1.500 : 0; gegen
+  zwei Bots auf Leicht; „Tisch aufmachen und einladen“; Kim kommt über den Link, übt in der Lobby und wird beim Start an
+  den Tisch geholt; ein Bot auf Leicht; zwei Runden zu dritt, beide sehen denselben Stand; Verlassen. 21 Punkte, 87
+  Aufrufe an den Server, keiner gescheitert, kein Fehler, gefragt wurden nur github.io und der Server der Tische.
+- t6 an der Live-Adresse mit zwei Browserprofilen, die seit der Prüfung von t3 dessen Vorrat hatten (ein fremdes
+  Gerät und eines mit Tobis Zeichen): erst t3, dann von selbst t6, kein Fehler, Name noch da, der alte Vorrat weg;
+  der Coach nur auf dem Gerät mit Tobis Zeichen. Dasselbe lokal mit den echten Dateien von t1, t3 und t5.
+- Diese Browser geben sich als ferngesteuert zu erkennen, darum hat die App dabei nichts an Tobis Übersicht gemeldet.
+- Nicht geprüft, weil es ein echtes Handy braucht: WhatsApp selbst, das Teilen-Menü, Vibrieren, Zurück-Taste und
+  Safari auf dem iPhone.
 
 ## Gestaltung
 
