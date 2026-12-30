@@ -79,8 +79,98 @@ check('Anwesenheit: nach zehn Minuten nicht mehr dabei', !(JO in r.anwesend));
 for (let i = 0; i < 45; i++) await gut('tutto_lesen', { p_code: CODE, p_wer: `pgast${String(i).padStart(10, '0')}` });
 check('Anwesenheit: höchstens 40 Kennungen je Tisch', (await D.sql('select count(*)::int as n from tutto_da')).rows[0].n === 40);
 
-// ---- Rechte: nur die drei Funktionen, und nur für anon
-for (const tab of ['tutto_tisch', 'tutto_da']) {
+// ---- Nutzung für Tobis Übersicht „Meine Apps“ (t3): mit Namen nur, was ein Gerät nach „Okay“ selbst schickt
+const G1 = `g1${'a'.repeat(22)}`, G2 = `g2${'b'.repeat(22)}`;
+const vor = (min) => new Date(Date.now() - min * 60000).toISOString();
+const heute = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date());
+const tagVor = (n) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Berlin' }).format(new Date(Date.now() - n * 86400000));
+const zeilen = async (tabelle, wo = '') => (await D.sql(`select * from ${tabelle} ${wo}`)).rows;
+const meldung = {
+  p_geraet: G1, p_wer: '  Kim\n', p_fassung: 't3', p_als_app: true,
+  p_zeiten: [{ zeit: vor(10), wo: 'start' }, { zeit: vor(10), wo: 'tisch' }, { zeit: vor(6), wo: 'tisch' }, { zeit: vor(6), wo: 'tisch' }],
+  p_tun: [{ nr: 'nr000001', zeit: vor(9), was: 'tisch_neu', mehr: '' }, { nr: 'nr000002', zeit: vor(5), was: 'partie_ende', mehr: ' gewonnen · 6.200 Punkte\t· 3 am Tisch ' }],
+};
+gleich('melden: drei Zeiten (dieselben zwei Minuten am selben Ort zählen einmal), zwei Ereignisse', await gut('tutto_melden', meldung), { zeiten: 3, tun: 2 });
+gleich('melden: dasselbe noch einmal ändert nichts', await gut('tutto_melden', meldung), { zeiten: 0, tun: 0 });
+r = (await zeilen('tutto_geraet'))[0];
+check('melden: das Gerät mit sauberem Namen, Fassung und „als App“', r.geraet === G1 && r.wer === 'Kim' && r.fassung === 't3' && r.als_app === true, r);
+check('melden: der Text eines Ereignisses ohne Steuerzeichen und Ränder', (await zeilen('tutto_tun', "where nr = 'nr000002'"))[0].mehr === 'gewonnen · 6.200 Punkte · 3 am Tisch');
+gleich('melden: der Ort steht je Zeile', (await zeilen('tutto_nutzung', 'order by zeit, wo')).map((z) => z.wo), ['start', 'tisch', 'tisch']);
+r = await gut('tutto_melden', { ...meldung, p_wer: 'Kimi', p_fassung: 'böse<script>', p_als_app: false,
+  p_zeiten: [{ zeit: vor(2), wo: 'keller' }, { zeit: new Date(Date.now() + 3600000).toISOString(), wo: 'tisch' }, { zeit: vor(60 * 24 * 31), wo: 'tisch' }, { zeit: 'gestern', wo: 'tisch' }, 'x', null],
+  p_tun: [{ nr: 'nr000003', zeit: vor(1), was: 'drop table', mehr: '' }, { nr: 'KURZ', zeit: vor(1), was: 'tisch_neu' }, { nr: 'nr000004', zeit: 'morgen', was: 'tisch_neu' }, 7] });
+gleich('melden: unbekannter Ort, Zukunft, älter als 30 Tage, kaputte Zeit, unbekanntes Ereignis – alles übergangen', r, { zeiten: 0, tun: 0 });
+r = (await zeilen('tutto_geraet'))[0];
+check('melden: neuer Name und neue Angaben überschreiben die alten, eine unsaubere Fassung wird leer', r.wer === 'Kimi' && r.fassung === '' && r.als_app === false, r);
+for (const geraet of ['kurz', 'MIT-GROSS', '', "a'; drop table tutto_geraet; --"]) {
+  r = await ruf('tutto_melden', { ...meldung, p_geraet: geraet });
+  check(`melden: ungültige Kennung „${geraet.slice(0, 12)}“`, r.status === 400 && /ungültige Kennung/.test(r.body.message), r);
+}
+r = await ruf('tutto_melden', { ...meldung, p_zeiten: Array.from({ length: 301 }, () => ({ zeit: vor(3), wo: 'start' })) });
+check('melden: mehr als 300 Zeiten auf einmal werden abgelehnt', r.status === 400 && /zu viel auf einmal/.test(r.body.message), r);
+r = await ruf('tutto_melden', { ...meldung, p_tun: { kein: 'Feld' } });
+check('melden: Ereignisse müssen eine Liste sein', r.status === 400 && /zu viel auf einmal/.test(r.body.message), r);
+await gut('tutto_melden', { ...meldung, p_geraet: G2, p_wer: 'Jo' });
+gleich('vergessen („Lieber nicht“): das Gerät ist weg', await gut('tutto_vergessen', { p_geraet: G1 }), 1);
+check('… mit seinen Zeiten und Ereignissen, das andere Gerät bleibt', (await zeilen('tutto_nutzung')).every((z) => z.geraet === G2) && (await zeilen('tutto_tun')).every((z) => z.geraet === G2) && (await zeilen('tutto_nutzung')).length === 3);
+gleich('vergessen: ein zweites Mal ist nichts mehr da', await gut('tutto_vergessen', { p_geraet: G1 }), 0);
+r = await ruf('tutto_vergessen', { p_geraet: 'x' });
+check('vergessen: ungültige Kennung', r.status === 400 && /ungültige Kennung/.test(r.body.message));
+await D.sql("update tutto_nutzung set zeit = now() - interval '121 days' where wo = 'start'");
+await gut('tutto_melden', { ...meldung, p_geraet: G2, p_wer: 'Jo', p_zeiten: [], p_tun: [] });
+check('nach 120 Tagen fallen Zeiten weg', (await zeilen('tutto_nutzung')).length === 2);
+
+// Ohne Namen: Zahlen je Tag. Jede Nummer zählt einmal.
+const zahlen = [{ nr: 'z00000000001', tag: heute, was: 'offen' }, { nr: 'z00000000002', tag: heute, was: 'training' }, { nr: 'z00000000003', tag: heute, was: 'training' }, { nr: 'z00000000004', tag: tagVor(2), was: 'offen' }];
+await gut('tutto_zaehlen', { p_zahlen: zahlen });
+const tage = async () => Object.fromEntries((await D.sql("select to_char(tag, 'YYYY-MM-DD') as tag, offen, training, partien from tutto_tage")).rows.map((z) => [z.tag, [z.offen, z.training, z.partien]]));
+gleich('zählen: heute ein Gerät und zwei Trainings, vorgestern ein Gerät', await tage(), { [heute]: [1, 2, 0], [tagVor(2)]: [1, 0, 0] });
+await gut('tutto_zaehlen', { p_zahlen: [...zahlen, { nr: 'z00000000005', tag: heute, was: 'offen' }] });
+gleich('zählen: dieselben Nummern noch einmal zählen nicht, die neue schon', (await tage())[heute], [2, 2, 0]);
+await gut('tutto_zaehlen', { p_zahlen: [{ nr: 'z00000000006', tag: tagVor(40), was: 'offen' }, { nr: 'z00000000007', tag: '2026-13-45', was: 'offen' }, { nr: 'z00000000008', tag: heute, was: 'alles' }, { nr: 'kurz', tag: heute, was: 'offen' }, 'x'] });
+gleich('zählen: zu alt, kein Datum, unbekannt, kaputte Nummer – alles übergangen', Object.keys(await tage()).length, 2);
+check('zählen: gemerkt sind nur Nummern, keine Kennung', Object.keys((await zeilen('tutto_gezaehlt'))[0]).sort().join() === 'nr,zeit' && (await zeilen('tutto_gezaehlt')).length === 5);
+r = await ruf('tutto_zaehlen', { p_zahlen: Array.from({ length: 61 }, (x, i) => ({ nr: `z9${String(i).padStart(10, '0')}`, tag: heute, was: 'offen' })) });
+check('zählen: mehr als 60 auf einmal werden abgelehnt', r.status === 400 && /zu viel auf einmal/.test(r.body.message), r);
+
+// Partien am Tisch zählt der Server selbst: wenn der Stand eines Tischs auf „ende“ wechselt.
+const T2 = 'zaeh-zaeh-zaeh';
+const mitPhase = (phase) => ({ f: 1, phase, plaetze: [], spiel: null });
+await gut('tutto_neu', { p_code: T2, p_wer: KIM, p_stand: mitPhase('lobby') });
+let v2 = 1;
+const schreib = async (phase) => { const a = await gut('tutto_schreiben', { p_code: T2, p_wer: KIM, p_version: v2, p_stand: mitPhase(phase) }); v2 = a.version; return a; };
+await schreib('spiel'); await schreib('spiel');
+gleich('Partie läuft: noch nichts gezählt', (await tage())[heute][2], 0);
+await schreib('ende'); await schreib('ende');
+gleich('Partie zu Ende: eine gezählt, auch wenn danach noch jemand schreibt', (await tage())[heute][2], 1);
+await schreib('spiel'); await schreib('ende'); await schreib('lobby');
+gleich('nochmal gespielt: zwei', (await tage())[heute][2], 2);
+await D.sql('alter table tutto_tage rename to tutto_tage_weg');
+r = await schreib('spiel'); r = await schreib('ende');
+check('scheitert das Zählen, geht der Zug am Tisch trotzdem durch', r.ok === true && r.version === v2, r);
+await D.sql('alter table tutto_tage_weg rename to tutto_tage');
+
+// Grenzen: nicht mehr als 40 neue Geräte am Tag und 300 im Ganzen.
+await D.sql("insert into tutto_geraet (geraet) select 'neu' || lpad(g::text, 21, '0') from generate_series(1, 39) g");
+r = await ruf('tutto_melden', { ...meldung, p_geraet: `g3${'c'.repeat(22)}` });
+check('das 41. neue Gerät an einem Tag wird abgelehnt', r.status === 400 && /zu viele neue Geräte/.test(r.body.message), r);
+gleich('… ein bekanntes Gerät meldet weiter', (await ruf('tutto_melden', { ...meldung, p_geraet: G2, p_wer: 'Jo' })).status, 200);
+await D.sql("update tutto_geraet set erstmals = now() - interval '2 days'");
+await D.sql("insert into tutto_geraet (geraet, erstmals) select 'alt' || lpad(g::text, 21, '0'), now() - interval '2 days' from generate_series(1, 260) g");
+r = await ruf('tutto_melden', { ...meldung, p_geraet: `g3${'c'.repeat(22)}` });
+check('das 301. Gerät wird abgelehnt', r.status === 400 && /zu viele Geräte/.test(r.body.message), r);
+await D.sql("update tutto_geraet set zuletzt = now() - interval '121 days' where geraet like 'alt%'");
+gleich('Geräte, die 120 Tage still waren, machen Platz', (await ruf('tutto_melden', { ...meldung, p_geraet: `g3${'c'.repeat(22)}` })).status, 200);
+await D.sql("insert into tutto_geraet (geraet, wer, zuletzt) values ('still' || repeat('0', 19), 'Lea', now() - interval '121 days')");
+await D.sql("update tutto_geraet set zuletzt = now() - interval '130 days' where geraet = $1", [G2]);
+await gut('tutto_melden', { ...meldung, p_geraet: G2, p_wer: 'Jo', p_zeiten: [], p_tun: [] });
+check('wer 120 Tage still war, fällt weg – auch wenn kein neues Gerät Platz braucht; wer sich gerade meldet, bleibt',
+  (await zeilen('tutto_geraet', "where geraet like 'still%'")).length === 0 && (await zeilen('tutto_geraet', `where geraet = '${G2}'`)).length === 1);
+await D.sql("delete from tutto_geraet where geraet like 'neu%'");
+const nutzungVorher = (await zeilen('tutto_nutzung')).length;
+
+// ---- Rechte: nur die Funktionen der App, und nur für anon
+for (const tab of ['tutto_tisch', 'tutto_da', 'tutto_geraet', 'tutto_nutzung', 'tutto_tun', 'tutto_tage', 'tutto_gezaehlt']) {
   for (const rolle of ['anon', 'authenticated', 'service_role']) {
     let zu = false;
     await D.sql(`set role ${rolle}`);
@@ -90,24 +180,30 @@ for (const tab of ['tutto_tisch', 'tutto_da']) {
   }
   check(`${tab}: Zeilensicherheit an`, (await D.sql('select relrowsecurity as an from pg_class where relname = $1', [tab])).rows[0].an === true);
 }
-for (const [name, params] of [['tutto_raum', { p_code: CODE }], ['tutto_wer', { p_wer: KIM }], ['tutto_pruefe_stand', { p_stand: {} }], ['tutto_blick', { p_code: CODE }]]) {
+for (const [name, params] of [['tutto_raum', { p_code: CODE }], ['tutto_wer', { p_wer: KIM }], ['tutto_pruefe_stand', { p_stand: {} }], ['tutto_blick', { p_code: CODE }], ['tutto_partie_zaehlen', {}]]) {
   r = await ruf(name, params);
   check(`Helfer ${name} ist von außen zu`, r.status !== 200, r);
 }
 for (const rolle of ['authenticated', 'service_role']) {
   r = await D.ruf('tutto_lesen', { p_code: CODE, p_wer: KIM }, rolle);
   check(`tutto_lesen nur für anon, nicht für ${rolle}`, r.status !== 200);
+  r = await D.ruf('tutto_vergessen', { p_geraet: G1 }, rolle);
+  check(`tutto_vergessen nur für anon, nicht für ${rolle}`, r.status !== 200);
+  r = await D.ruf('tutto_zaehlen', { p_zahlen: [] }, rolle);
+  check(`tutto_zaehlen nur für anon, nicht für ${rolle}`, r.status !== 200);
 }
 const funktionen = (await D.sql("select proname, prosecdef, proconfig from pg_proc where proname like 'tutto\\_%' order by proname")).rows;
-gleich('genau diese Funktionen', funktionen.map((f) => f.proname), ['tutto_blick', 'tutto_lesen', 'tutto_neu', 'tutto_pruefe_stand', 'tutto_raum', 'tutto_schreiben', 'tutto_wer']);
+gleich('genau diese Funktionen', funktionen.map((f) => f.proname), ['tutto_blick', 'tutto_lesen', 'tutto_melden', 'tutto_neu', 'tutto_partie_zaehlen', 'tutto_pruefe_stand', 'tutto_raum', 'tutto_schreiben', 'tutto_vergessen', 'tutto_wer', 'tutto_zaehlen']);
 check('alle mit festem Suchpfad', funktionen.every((f) => (f.proconfig || []).some((c) => c.startsWith('search_path='))));
-gleich('mit den Rechten des Besitzers laufen nur die drei', funktionen.filter((f) => f.prosecdef).map((f) => f.proname), ['tutto_lesen', 'tutto_neu', 'tutto_schreiben']);
+gleich('mit den Rechten des Besitzers laufen nur die, die die App ruft, und der Zähler am Tisch', funktionen.filter((f) => f.prosecdef).map((f) => f.proname), ['tutto_lesen', 'tutto_melden', 'tutto_neu', 'tutto_partie_zaehlen', 'tutto_schreiben', 'tutto_vergessen', 'tutto_zaehlen']);
 check('in der Tabelle steht nicht der Code, sondern sein Hash', (await D.sql('select tisch from tutto_tisch')).rows.every((z) => /^[0-9a-f]{64}$/.test(z.tisch)));
 
 // ---- die Datei lässt sich noch einmal einspielen, die Tische bleiben
 await D.einspielen();
 r = await gut('tutto_lesen', { p_code: CODE, p_wer: KIM });
 check('zweimal einspielen: Tisch und Rechte bleiben', r.gibt && r.version === version);
+check('zweimal einspielen: gemeldete Nutzung und Zahlen bleiben, der Zähler hängt einmal am Tisch', (await zeilen('tutto_nutzung')).length === nutzungVorher && (await tage())[heute][0] === 2
+  && (await D.sql("select count(*)::int as n from pg_trigger where tgname = 'tutto_partie'")).rows[0].n === 1);
 
 // ---- aufräumen und Obergrenzen
 await D.sql("update tutto_tisch set geaendert = now() - interval '31 days'");

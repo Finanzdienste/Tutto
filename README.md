@@ -1,7 +1,7 @@
 # Tutto
 
 Das Würfel- und Kartenspiel Tutto als App fürs Handy: zusammen spielen, jeder am eigenen Gerät, und ein
-Training gegen den Bot mit einem Coach, der jede Entscheidung nachrechnet.
+Training gegen den Bot. Auf Tobis eigenen Geräten rechnet dabei ein Coach jede Entscheidung nach.
 
 **Live:** https://finanzdienste.github.io/Tutto/ (GitHub Pages von `main`)
 
@@ -36,12 +36,19 @@ merken. Also es soll Sone richtige app sein die man sich aufs Handy lädt und so
 Der gemerkte Name steht sichtbar auf der Startseite, und die App bietet selbst an, sich installieren zu lassen
 – siehe „Als App aufs Handy“.
 
+Noch am selben Tag: „Lass den Coach nur bei mir einbauen, nicht bei den anderen. Außerdem will ich die Nutzung im
+Detail unter meine Apps sehen können“. Daraus wurde Fassung t3: Den Coach gibt es nur noch auf Tobis eigenen
+Geräten (siehe „Training und Coach“), und Tutto meldet an seine Übersicht „Meine Apps“ – mit Namen nur von
+denen, die in der App „Okay“ gesagt haben (siehe „Was Tobi von der Nutzung sieht“).
+
 ## So spielt die Familie
 
 1. Tobi öffnet die App, trägt seinen Namen ein und tippt **Tisch aufmachen**.
 2. **Einladen** öffnet das Teilen-Menü des Handys: Der Link geht zum Beispiel in die Familiengruppe.
 3. Wer den Link antippt, landet in der App, gibt einmal seinen Namen ein und sitzt am Tisch. Der Name wird auf
    dem Handy gemerkt: Bei der nächsten Einladung geht es ohne Frage direkt an den Tisch.
+   Einmal fragt die App jeden außer Tobi: „Darf Tobi sehen, wie du spielst?“ – „Okay“ oder „Lieber nicht“,
+   beides ist in Ordnung und lässt sich auf der Startseite unter „Was Tobi sieht“ ändern.
 4. Der Gastgeber setzt, wenn er will, Bots dazu und tippt **Spiel starten**.
 5. Wer dran ist, tippt **Karte ziehen**, dann die Würfel, die zur Seite sollen, und entscheidet. Alle anderen
    sehen denselben Ablauf auf ihrem Handy.
@@ -96,8 +103,9 @@ Vanilla-ES-Module ohne Bauschritt, keine Abhängigkeiten zur Laufzeit.
 | Datei | Was sie tut |
 |---|---|
 | `index.html`, `css/tutto.css` | alle Ansichten (Startseite, Lobby, Spieltisch, Blätter), Gestaltung „Spieltisch“ |
-| `js/app.js` | Startseite, Lobby, Wechsel der Ansichten, Speicher des Handys, Service Worker |
-| `js/spieltisch.js` | zeigt eine Partie: spielt die „Bilder“ ab, nimmt die eigenen Züge an, im Training der Coach |
+| `js/app.js` | Startseite, Lobby, Wechsel der Ansichten, Speicher des Handys, Service Worker; erkennt Tobis Geräte (`beiTobi`), stellt die Frage „Darf Tobi sehen, wie du spielst?“ |
+| `js/spieltisch.js` | zeigt eine Partie: spielt die „Bilder“ ab, nimmt die eigenen Züge an, im Training – auf Tobis Geräten – der Coach |
+| `js/melden.js` | was an Tobis Übersicht „Meine Apps“ geht: Zahlen ohne Namen, und nach „Okay“ Zeitpunkte und Ereignisse mit Namen; merkt ohne Netz vor |
 | `js/sitzung.js` | ein Handy an einem Tisch: `TrainingSitzung` (lokal) und `OnlineSitzung` (Abgleich mit dem Server) |
 | `js/tisch.js` | der Tisch als JSON und jede Änderung daran (`tu`): Plätze, Bots, Start, Züge, Vertretung |
 | `js/spiel.js` | die Regeln für zwei bis sechs Plätze; jede Aktion liefert „Bilder“ |
@@ -106,7 +114,7 @@ Vanilla-ES-Module ohne Bauschritt, keine Abhängigkeiten zur Laufzeit.
 | `js/logik.js`, `js/daten.js` | Würfel, Wahrscheinlichkeiten, Zug-Rechnung; die Tabelle des Solvers |
 | `js/netz.js`, `js/config.js` | die drei Aufrufe zum Server, Codes und Einladungen; Adresse und öffentlicher Schlüssel |
 | `sw.js`, `manifest.webmanifest`, `bilder/` | Vorrat für den Betrieb ohne Netz; Installation, Kurzbefehl „Training“, Bilder für den Installieren-Dialog |
-| `supabase/tutto.sql` | Tabellen und Funktionen der Online-Tische |
+| `supabase/tutto.sql` | Tabellen und Funktionen der Online-Tische, darunter der Abschnitt „Nutzung“ (was die App meldet) |
 | `werkzeug/` | Solver (`solver.c`), Tabelle bauen (`daten_bauen.py`), Vergleichspartien (`partien.mjs`), Symbole (`icons.mjs`), Bilder für den Installieren-Dialog (`bilder.mjs`) |
 | `tests/` | siehe „Tests“ |
 
@@ -118,7 +126,10 @@ springt direkt zum Stand.
 
 Auf dem Handy liegt (localStorage): `tutto.ich` (Kennung und Name), `tutto.tisch` (Code des letzten Tischs),
 `tutto.ort` (wohin die App nach dem Neuladen zurückgeht), `tutto.einst`, `tutto.training`, `tutto.coach`,
-`tutto.app` (ob die Startseite das Installieren noch anbietet).
+`tutto.app` (ob die Startseite das Installieren noch anbietet), `tutto.melden` (die Antwort auf „Darf Tobi
+sehen, wie du spielst?“, eine eigene zufällige Kennung fürs Melden und was noch nicht hinausgegangen ist).
+Nur gelesen, nie geschrieben: ob `apps.pass.v1` da ist – der Schlüssel gehört „Meine Apps“ und heißt hier
+„Tobis Gerät“ (siehe „Training und Coach“).
 
 ## Online-Tisch
 
@@ -206,9 +217,84 @@ Punkteschnitt, letzter Zug …), der Verlauf aller Entscheidungen und eine Bilan
 
 Den Coach gibt es nur im Training: Nur dort (zwei Spieler, jedes Mal neu gemischt) ist die Bewertung exakt.
 
+**Nur auf Tobis Geräten (seit t3).** Tobi, 30.12.2026: „Lass den Coach nur bei mir einbauen, nicht bei den
+anderen.“ Bis t2 hatte jeder im Training den Coach. Jetzt gilt:
+
+- **Tobis Gerät** ist eines, auf dem er in seiner Übersicht „Meine Apps“ angemeldet ist. Die liegt unter
+  derselben Herkunft (finanzdienste.github.io) und teilt sich deshalb den Speicher des Browsers mit Tutto:
+  Liegt dort `apps.pass.v1`, ist es Tobis Gerät (`beiTobi()` in `js/app.js`). Tutto sieht nur nach, ob der
+  Eintrag da ist – der Wert wird nie gelesen, nie verschickt. Meldet er sich in „Meine Apps“ ab, ist der Coach
+  beim nächsten Öffnen von Tutto weg; meldet er sich an, ist er da. Das gilt je Browser: Die über Chrome
+  installierte App teilt sich den Speicher mit Chrome, nicht mit Samsung Internet.
+- **Alle anderen** spielen dasselbe Training ohne Coach: kein Urteil nach der Entscheidung, keine Gewinnchance
+  in der Kopfzeile, kein Verlauf der Entscheidungen, am Ende kein „davon optimal“. Die Bilanz (Partien, Siege)
+  bleibt. Auf der Startseite und in den Regeln fehlen die Sätze über den Coach (`[data-coach]`).
+- Das ist ausgeblendet, nicht geheim: Das Repo ist öffentlich, `js/coach.js` und die Tabelle des Solvers
+  liegen weiter bei jedem im Vorrat. Wer in seinem Browser den Eintrag von Hand anlegt, hat den Coach auch.
+  Für eine Familienrunde reicht das; ein echter Schutz bräuchte eine Anmeldung, und die gibt es hier nicht.
+
+Geprüft in `tests/test-training.mjs` („Alle anderen: Training ohne Coach“, An- und Abmelden in „Meine Apps“
+schaltet um) und `tests/test-offline.mjs` (der Coach rechnet auf Tobis Gerät ohne Netz). Dass der Schlüssel
+dort so heißt, prüft `tests/test-apps.mjs` im Repo Apps.
+
 **Nicht in dieser App:** die Erklärungen von Fable aus dem Artifact „Tutto-Trainer“. Die laufen dort über das
 Claude-Konto dessen, der zuschaut; eine öffentliche App bräuchte dafür einen API-Schlüssel im Code, und der
 gehört nicht in ein öffentliches Repo. Die festen Begründungen des Solvers sind dieselben wie dort.
+
+## Was Tobi von der Nutzung sieht
+
+Tobi, 30.12.2026: „Außerdem will ich die Nutzung im Detail unter meine Apps sehen können“. „Meine Apps“ ist seine
+Übersicht über alle seine Apps (Repo Finanzdienste/Apps, mit Passwort); seit a17 hat Tutto dort eine Karte.
+Bis t2 meldete Tutto nichts. Seit t3 meldet die App in zwei Stufen (`js/melden.js`, SQL: Abschnitt „Nutzung“
+in `supabase/tutto.sql`):
+
+**Ohne Namen, von jedem Gerät.** Einmal am Tag, dass Tutto offen war, und jede beendete Trainingspartie – als
+bloße Zahl je Tag (`tutto_zaehlen` → `tutto_tage`). Keine Kennung, kein Name; jede Meldung trägt nur eine
+zufällige Nummer, damit nichts doppelt zählt. Die Partien am Online-Tisch zählt der Server selbst (Trigger
+`tutto_partie`, wenn der Stand eines Tischs auf „Ende“ geht).
+
+**Mit Namen, nur nach „Okay“.** Wer wann spielt, ist Sache dessen, der spielt. Darum fragt die App jeden
+einmal – nicht nur ein Hinweis, sondern eine Frage mit zwei gleich großen Knöpfen, wie in Tobis Sachen-App:
+
+> **Darf Tobi sehen, wie du spielst?** Tobi hat diese App gebaut. Mit deinem Okay sieht er in seiner Übersicht
+> mit deinem Namen: wann und wie lange du Tutto offen hast, ob du trainierst oder am Tisch sitzt, und wie deine
+> Partien ausgehen. – **Okay** / **Lieber nicht**
+
+- Gefragt wird einmal je Gerät, beim Start auf der Startseite oder in der Lobby – nie mitten in einer Partie,
+  und bei einer Einladung erst, wenn der Name steht. Das Blatt nur zu schließen ist keine Antwort: Die App
+  fragt beim nächsten Start wieder. Danach steht es auf der Startseite ganz unten unter „Was Tobi sieht“.
+- Nach „Okay“ meldet das Gerät (`tutto_melden`): wann die App vorn ist und wo man gerade ist – Startseite,
+  Lobby, Tisch, Training –, je zwei Minuten und Ort ein Zeitpunkt; dazu Ereignisse: Tisch aufgemacht, an einen
+  Tisch gesetzt, Partie gestartet („3 am Tisch, davon 1 Bot“), Partie beendet (eigener Platz, eigene Punkte,
+  Runden), Training beendet (Ergebnis, Runden), als App installiert. Dazu Name, Fassung und ob installiert.
+- **Nie:** einzelne Würfe oder Entscheidungen, Namen oder Punkte der anderen am Tisch, der Code eines Tischs.
+  Die Kennung fürs Melden ist eine eigene zufällige – nicht die, mit der das Handy am Tisch sitzt.
+- „Lieber nicht“ meldet nichts mit Namen; nach einem früheren „Okay“ löscht es auch, was schon bei Tobi liegt
+  (`tutto_vergessen`).
+- **Tobis eigene Geräte** (siehe „Training und Coach“) fragt die App nicht – dort meldet sie immer, und beim
+  Training steht dabei, wie viele Entscheidungen der Coach optimal fand. Hat das Gerät in der App keinen Namen,
+  heißt es in der Übersicht „Tobi“.
+
+Ohne Netz bleibt alles auf dem Gerät (`tutto.melden`, höchstens 300 Zeitpunkte, 300 Ereignisse, 60 Zählungen)
+und geht beim Ereignis `online`, beim Zurückkommen, mit dem nächsten Zeitpunkt und beim nächsten Start hinaus.
+Doppelt kommt nichts an: Der Server nimmt je Gerät, zwei Minuten und Ort eine Zeile, und jedes Ereignis und
+jede Zählung hat eine zufällige Nummer. Auch ein „Lieber nicht“ ohne Netz wird vorgemerkt.
+
+Gemeldet wird nur von echten Geräten: an der Live-Adresse und nicht aus einem ferngesteuerten Browser
+(`echt()`); ein Entwicklerrechner und die Tests melden nichts, außer ein Test schaltet es ein.
+
+Auf dem Server: fünf Tabellen (`tutto_geraet`, `tutto_nutzung`, `tutto_tun`, `tutto_tage`, `tutto_gezaehlt`),
+alle ohne Zugriff von außen; hinein geht es nur über `tutto_melden`, `tutto_vergessen` und `tutto_zaehlen`,
+gelesen wird nur über `apps_uebersicht(pass)` aus dem Repo Apps. Grenzen: 300 Zeiten und 300 Ereignisse je
+Aufruf, nur aus den letzten 30 Tagen; höchstens 300 Geräte, 40 neue am Tag. Zeiten und Ereignisse fallen nach
+120 Tagen weg, ebenso ein Gerät, das so lange still war; die Zahlen je Tag bleiben (eine Zeile je Tag, ohne
+Namen). Der Trigger am Tisch fängt jeden eigenen Fehler ab – das Zählen kann keinen Zug kaputt machen.
+
+Geprüft in `tests/test-melden.mjs` (Browser gegen das echte SQL: Tobis Gerät ohne Frage; Kim wird einmal
+gefragt, Schließen ist keine Antwort, „Lieber nicht“, „Okay“; eine Partie am Tisch mit nur den eigenen
+Ergebnissen; Neuladen ohne Doppeltes; ohne Netz vorgemerkt; verlorene Antwort; Löschen ohne Netz vorgemerkt;
+keine Frage mitten im Spiel; Zeitpunkte nur, solange die App vorn ist; nichts von einem Entwicklerrechner),
+in `tests/test-sql.mjs` (Grenzen, Rechte, Trigger, doppelte Nummern) und in `tests/test-offline.mjs`.
 
 ## Als App aufs Handy
 
@@ -294,6 +380,9 @@ installierte Paket, das iPhone.
 - Schriften liegen in `schrift/` (Bricolage Grotesque und Atkinson Hyperlegible, beide SIL Open Font License,
   Lizenztexte daneben). Die App fragt außer dem eigenen Server und dem der Tische niemanden.
 
+- Was die App an Tobis Übersicht meldet, bleibt ohne Netz auf dem Gerät und geht von selbst nach (siehe „Was
+  Tobi von der Nutzung sieht“).
+
 Geprüft in `tests/test-offline.mjs` (Server wirklich abgeschaltet).
 
 ## Tests
@@ -305,13 +394,14 @@ Geprüft in `tests/test-offline.mjs` (Server wirklich abgeschaltet).
 | `test-logik` | Auswahlen, Wahrscheinlichkeiten, Zug-Rechnung, Tabelle, Stichprobe der Vergleichsfälle |
 | `test-spiel` | jede Karte, Plus/Minus und Ende mit mehreren Plätzen, Stapel, Bilder, 200 Zufallspartien |
 | `test-bot` | zu zweit gleich dem Solver; Partien mit zwei bis sechs Bots; klare Lagen mit mehreren Plätzen |
-| `test-sql` | `supabase/tutto.sql` in einem echten Postgres (PGlite): Versionen, Bilder, Grenzen, Rechte |
+| `test-sql` | `supabase/tutto.sql` in einem echten Postgres (PGlite): Versionen, Bilder, Grenzen, Rechte; Nutzung: Melden, Vergessen, Zählen, Trigger, nichts doppelt |
 | `test-sitzung` | mehrere Handys ohne Browser gegen das echte SQL: ganze Partien, verlorene Antworten, Gastgeber fällt aus, jemand geht, jemand steigt ein, Tisch weg, neuere Fassung |
 | `test-app` | Vorrat des Service Workers vollständig, alle Elemente da, Manifest installierbar (Bilder, Kurzbefehl), nichts von fremden Servern, keine Schlüssel |
 | `test-start` | der Name bleibt (Neuladen, neues Fenster, Umbenennen, zweite Einladung ohne Frage); Installieren: Band, „Später“, Schritte je Gerät, nachgestellter Dialog des Browsers, als App nichts davon; Kurzbefehl ins Training |
-| `test-training` | Training im Browser mit vorgegebenen Karten und Würfen; der Coach sagt, was der Solver sagt |
+| `test-training` | Training im Browser mit vorgegebenen Karten und Würfen; auf Tobis Gerät sagt der Coach, was der Solver sagt; alle anderen spielen ohne Coach |
+| `test-melden` | was an Tobis Übersicht geht: die Frage, „Okay“ und „Lieber nicht“, eine Partie am Tisch, Training, ohne Netz, verlorene Antwort, nichts doppelt, nichts von Testgeräten |
 | `test-online` | vier Handys im Browser: Einladung, Lobby, Partie, jemand ist weg, Einsteigen, Ergebnis, nochmal, Verlassen |
-| `test-offline` | App, Training und Coach ohne Server; gemerkter Name, Anleitung zum Installieren und Kurzbefehl ohne Netz |
+| `test-offline` | App, Training und Coach ohne Server; gemerkter Name, Anleitung zum Installieren und Kurzbefehl ohne Netz; Meldungen bleiben auf dem Gerät |
 
 Die Browsertests laufen am Handyformat 360 × 740 und prüfen, dass nichts über den Rand ragt.
 
@@ -369,6 +459,10 @@ sie niemand für ein Familienmitglied hält.
 
 - Ein Handy, das reihum geht (Tobi wollte: jeder am eigenen).
 - Coach am Online-Tisch (wäre dort nicht exakt, siehe oben).
+- Der Coach für alle (Tobi wollte ihn nur bei sich) – und ein echter Schutz davor, ihn sich selbst
+  freizuschalten (bräuchte eine Anmeldung).
+- Mitschreiben einzelner Würfe und Entscheidungen der Mitspieler, und Namen in Tobis Übersicht ohne das „Okay“
+  dessen, der spielt.
 - Töne und Mitteilungen aufs gesperrte Handy.
 - Eine App im Play Store oder App Store (siehe „Als App aufs Handy“) – Tutto wird aus dem Browser installiert.
 - Der Name auf einem Konto statt auf dem Handy: Es gibt keine Anmeldung, also merkt ihn sich jedes Gerät selbst.

@@ -8,22 +8,34 @@
  *   tutto.einst     {tempo, vib}
  *   tutto.training  das angefangene Trainingsspiel, tutto.coach sein Verlauf und die Bilanz
  *   tutto.app       'installiert' | 'spaeter' – ob die Startseite das Installieren noch anbietet
+ *   tutto.melden    was für Tobis Übersicht gemerkt ist und ob man „Okay“ gesagt hat (js/melden.js)
  */
-import { $, toast, oeffne, schliesse, TEST } from './dom.js';
+import { $, toast, oeffne, schliesse, blattOffen, TEST } from './dom.js';
 import { tisch } from './spieltisch.js';
 import { OnlineSitzung, TrainingSitzung } from './sitzung.js';
 import { server, neuerCode, neueKennung, codeAus, einladung, Netzfehler } from './netz.js';
 import { saubererName, chefPlatz } from './tisch.js';
 import { MAX_PLAETZE, MIN_PLAETZE, setzeZufall } from './spiel.js';
+import { melden } from './melden.js';
 
 /** Dieselbe Fassung steht als VERSION in sw.js (tests/test-app.mjs vergleicht beide). */
-export const FASSUNG = 't2';
+export const FASSUNG = 't3';
 
 const speicher = {
   lies(key) { try { const t = localStorage.getItem(key); return t ? JSON.parse(t) : null; } catch { return null; } },
   schreib(key, wert) { try { localStorage.setItem(key, JSON.stringify(wert)); } catch { /* ohne Speicher geht es auch */ } },
   weg(key) { try { localStorage.removeItem(key); } catch { /* nichts wegzuräumen */ } },
 };
+
+/**
+ * Tobis Geräte. Tobi, 30.12.2026: „Lass den Coach nur bei mir einbauen, nicht bei den anderen.“ Erkannt wird er
+ * daran, dass auf dem Gerät seine Übersicht „Meine Apps“ angemeldet ist: Sie liegt unter derselben Adresse
+ * (finanzdienste.github.io) und merkt sich ihr Passwort im gemeinsamen Speicher – erst nachdem der Server es
+ * angenommen hat (apps.pass.v1, Repo Finanzdienste/Apps js/app.js; „Abmelden“ dort nimmt es wieder weg). Tutto
+ * sieht nur nach, ob dort etwas liegt, und fasst es sonst nicht an.
+ */
+const TOBIS_ZEICHEN = 'apps.pass.v1';
+const beiTobi = () => { try { return !!localStorage.getItem(TOBIS_ZEICHEN); } catch { return false; } };
 
 const gemerkt = speicher.lies('tutto.ich');
 const ich = gemerkt && /^[a-z0-9]{8,40}$/.test(gemerkt.id || '') ? { id: gemerkt.id, name: saubererName(gemerkt.name) } : { id: neueKennung(), name: '' };
@@ -42,6 +54,8 @@ function zeigeAnsicht(name) {
   ansicht = name;
   for (const a of ['start', 'lobby', 'spiel']) $(`s-${a}`).hidden = a !== name;
   renderInstallieren();
+  melden.ort(name === 'spiel' ? (S && S.art === 'training' ? 'training' : 'tisch') : name);
+  if (name !== 'spiel') setTimeout(frageWennFrei, TEST ? 30 : 1200);
   window.scrollTo(0, 0);
   wachBleiben();
 }
@@ -78,6 +92,9 @@ function renderName(bearbeiten) {
 function renderStart() {
   renderName(false);
   renderInstallieren();
+  // Vom Coach steht nur auf Tobis Geräten etwas da.
+  for (const el of document.querySelectorAll('[data-coach]')) el.hidden = !beiTobi();
+  renderTobi();
   const t = speicher.lies('tutto.tisch');
   $('start-zurueck').hidden = !(t && t.code) && !eingeladen;
   $('start-zurueck-titel').textContent = eingeladen ? 'Du bist eingeladen' : 'Dein Tisch läuft noch';
@@ -110,6 +127,9 @@ const H = {
   einst,
   merke: () => speicher.schreib('tutto.einst', einst),
   speicher,
+  coach: beiTobi,
+  melde: (was, mehr) => melden.tu(was, mehr),
+  zaehle: (was) => melden.zaehle(was),
   ich: () => ich,
   teilen,
   zurStartseite,
@@ -127,9 +147,33 @@ function zeigeNachStand() {
   }
 }
 
+/**
+ * Für Tobis Übersicht (js/melden.js): Eine Partie am Online-Tisch beginnt oder endet. Gemeldet wird nur, wer mit
+ * am Tisch sitzt, je Partie einmal, und nur das Eigene – Platz und Punkte, nicht die der anderen.
+ */
+function meldeTisch(s) {
+  const st = s.stand;
+  if (s.art !== 'online' || !st) return;
+  const vorher = s.phaseVorher;
+  s.phaseVorher = st.phase;
+  const platz = s.lage.platz;
+  if (platz < 0 || !st.spiel) return;
+  const n = st.plaetze.length, bots = st.plaetze.filter((p) => p.art === 'bot').length;
+  const amTisch = `${n} am Tisch${bots ? `, davon ${bots} ${bots === 1 ? 'Bot' : 'Bots'}` : ''}`;
+  const schluessel = (was) => `${s.code.slice(-4)}|${st.partie}|${was}`;
+  if (st.phase === 'spiel' && vorher && vorher !== 'spiel' && melden.einmal(schluessel('start'))) melden.tu('partie_start', amTisch);
+  if (st.phase === 'ende' && st.spiel.ende && melden.einmal(schluessel('ende'))) {
+    const punkte = st.spiel.stand;
+    const rang = 1 + punkte.filter((x) => x > punkte[platz]).length;
+    const aus = st.spiel.ende.sieger.includes(platz) ? 'gewonnen' : `Platz ${rang} von ${n}`;
+    melden.tu('partie_ende', `${aus} · ${punkte[platz].toLocaleString('de-DE')} Punkte · ${amTisch} · ${st.spiel.runde} ${st.spiel.runde === 1 ? 'Runde' : 'Runden'}`);
+  }
+}
+
 function verdrahte(s) {
   s.an('stand', () => {
     if (S !== s) return;
+    meldeTisch(s);
     const vorher = ansicht;
     zeigeNachStand();
     if (ansicht === 'spiel' && vorher === 'spiel') tisch.stand();
@@ -195,9 +239,10 @@ async function geheAnTisch(code, neu) {
   speicher.schreib('tutto.tisch', { code });
   speicher.schreib('tutto.ort', 'tisch');
   if (!history.state || !history.state.tutto) history.pushState({ tutto: 'tisch' }, '');
+  if (neu) melden.tu('tisch_neu');
   // Wer mit Namen in die Lobby kommt, sitzt gleich mit am Tisch.
   if (s.stand.phase === 'lobby' && s.lage.platz < 0 && ich.name) {
-    try { await s.tu({ art: 'beitreten', name: ich.name }); } catch (e) { toast(e.message); }
+    try { await s.tu({ art: 'beitreten', name: ich.name }); melden.tu('tisch_dazu'); } catch (e) { toast(e.message); }
   }
   if (S === s) zeigeNachStand();
 }
@@ -313,7 +358,10 @@ $('lobby-beitreten-form').addEventListener('submit', async (ev) => {
   if (!name) { toast('Bitte gib einen Namen ein.'); $('lobby-name').focus(); return; }
   $('lobby-name').blur();
   umbenennen = false;
-  await lobbyTu({ art: S.lage.platz >= 0 ? 'name' : 'beitreten', name });
+  const dazu = S.lage.platz < 0;
+  let geklappt = true;
+  await S.tu({ art: dazu ? 'beitreten' : 'name', name }).catch((e) => { geklappt = false; toast(e.message); });
+  if (geklappt && dazu) melden.tu('tisch_dazu');
   if (S && ansicht === 'lobby') renderLobby();
 });
 $('lobby-einladen').addEventListener('click', () => teilen($('lobby-link')));
@@ -441,6 +489,7 @@ async function installieren() {
 function merkeApp(stand) {
   speicher.schreib('tutto.app', stand);
   renderInstallieren();
+  if (stand === 'installiert' && melden.einmal('installiert')) melden.tu('installiert');
 }
 window.addEventListener('beforeinstallprompt', (ev) => {
   ev.preventDefault();                       // nicht von selbst aufgehen lassen, sondern am eigenen Knopf
@@ -458,6 +507,38 @@ window.addEventListener('appinstalled', () => {
   toast('Installiert. Tutto liegt jetzt bei deinen Apps.');
 });
 if (laeuftAlsApp()) speicher.schreib('tutto.app', 'installiert');
+
+// ---------- Was Tobi sieht ----------
+
+// Tobi, 30.12.2026: „Außerdem will ich die Nutzung im Detail unter meine Apps sehen können“. Wer wann spielt,
+// entscheidet aber, wer spielt: Die App fragt jeden einmal (auf der Startseite oder in der Lobby, nie mitten in
+// einer Partie und nicht, solange jemand erst seinen Namen eintippt); danach steht es unten auf der Startseite
+// unter „Was Tobi sieht“. Ohne „Okay“ gehen nur Zahlen ohne Namen hinaus (js/melden.js). Tobis eigene Geräte
+// fragt die App nicht.
+let gefragt = false;
+function renderTobi() {
+  const a = melden.antwort();
+  $('was-tobi-sieht').hidden = !melden.fragbar();
+  $('tobi-jetzt').hidden = !a;
+  $('tobi-jetzt').textContent = a === 'ja' ? 'Im Moment: Tobi sieht, wie du spielst.' : 'Im Moment: Tobi sieht nur Zahlen ohne Namen.';
+}
+function frageWennFrei() {
+  if (gefragt || !melden.sollFragen() || eingeladen || ansicht === 'spiel' || blattOffen()) return;
+  gefragt = true;
+  renderTobi();
+  oeffne('blatt-tobi');
+}
+$('was-tobi-sieht').addEventListener('click', () => { renderTobi(); oeffne('blatt-tobi'); });
+$('tobi-ja').addEventListener('click', () => {
+  melden.antworte(true);
+  schliesse(); renderTobi();
+  toast('Okay – Tobi sieht, wie du spielst.');
+});
+$('tobi-nein').addEventListener('click', () => {
+  melden.antworte(false);
+  schliesse(); renderTobi();
+  toast('In Ordnung – Tobi sieht nur Zahlen ohne Namen.');
+});
 
 // Offline-Betrieb, nur über http(s). Nach einer neuen Fassung einmal neu laden – aber nur, wenn vorher schon der
 // eigene Worker die Seite hatte (beim allerersten Besuch gibt es noch keinen, ein Neuladen brächte nichts).
@@ -487,7 +568,9 @@ if (TEST) TEST.zufall = setzeZufall;
 // ---------- Los ----------
 
 if (ich.name) speicherBehalten();
+melden.start({ fassung: FASSUNG, alsApp: laeuftAlsApp, name: () => ich.name, tobi: beiTobi });
 renderStart();
+setTimeout(frageWennFrei, TEST ? 30 : 1200);
 if (!einladungAusAdresse()) {
   const ort = speicher.lies('tutto.ort');
   const t = speicher.lies('tutto.tisch');

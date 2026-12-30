@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#eef1f5" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#10141a" media="(prefers-color-scheme: dark)">
-<meta name="description" content="Tutto zusammen spielen: jeder am eigenen Handy, freie Plätze übernehmen Bots. Dazu ein Training mit Coach. Inoffizielle Umsetzung für die Familie.">
+<meta name="description" content="Tutto zusammen spielen: jeder am eigenen Handy, freie Plätze übernehmen Bots. Dazu ein Training gegen den Bot. Inoffizielle Umsetzung für die Familie.">
 <!-- Vorschau, wenn die Einladung geteilt wird (WhatsApp & Co.) -->
 <meta property="og:type" content="website">
 <meta property="og:title" content="Tutto – komm an den Tisch">
@@ -97,13 +97,14 @@
 
   <section class="kachel" aria-labelledby="start-training-h">
     <h2 id="start-training-h">Training</h2>
-    <p class="klein">Allein gegen den Bot, geht ohne Internet. Nach jeder Entscheidung sagt dir der Coach, ob sie optimal war.</p>
+    <p class="klein">Allein gegen den Bot, geht ohne Internet.<span data-coach hidden> Nach jeder Entscheidung sagt dir der Coach, ob sie optimal war.</span></p>
     <button type="button" class="knopf" id="training-knopf">Training starten</button>
   </section>
 
   <div class="reihe mitte">
     <button type="button" class="textknopf" data-blatt="blatt-regeln">Regeln und Karten</button>
     <button type="button" class="textknopf" id="start-installieren" hidden>Als App installieren</button>
+    <button type="button" class="textknopf" id="was-tobi-sieht" hidden>Was Tobi sieht</button>
   </div>
   <footer class="fuss">Inoffizielle Umsetzung für die Familie. Tutto ist ein Spiel von Abacusspiele, mit dem Verlag hat diese App nichts zu tun. <span id="fassung"></span></footer>
 </main>
@@ -250,7 +251,7 @@
       <li><b>Kleeblatt</b><span>Aufhören ist verboten. Zwei Tuttos hintereinander gewinnen sofort das Spiel.</span></li>
     </ul>
     <p class="klein"><b>Am Online-Tisch</b> liegt ein Stapel mit 56 Karten: 25 Bonus, 10 Stop, je 5 ×2, Feuerwerk, Plus/Minus und Straße, 1 Kleeblatt. Ist er durch, wird neu gemischt. Wer anfängt, wird ausgelost und wechselt von Partie zu Partie. Bots spielen so gut, wie die Rechnung es hergibt.</p>
-    <p class="klein"><b>Im Training</b> wird der Stapel vor jeder Karte neu gemischt. Nur so stimmt die Bewertung des Coachs genau, sonst müsste man Karten zählen.</p>
+    <p class="klein"><b>Im Training</b> wird der Stapel vor jeder Karte neu gemischt.<span data-coach hidden> Nur so stimmt die Bewertung des Coachs genau, sonst müsste man Karten zählen.</span></p>
     <p class="klein">Diese App ist eine inoffizielle Umsetzung. Tutto ist ein Spiel von Abacusspiele: <a href="https://abacusspiele.de/wp-content/uploads/2024/08/Tutto2024_Regel_DE_080524_klein.pdf" target="_blank" rel="noopener">die Spielregel des Verlags (PDF)</a>.</p>
   </div>
 
@@ -282,6 +283,18 @@
       <p class="klein">Die App fragt einmal neu nach deinem Namen und merkt ihn sich dann dauerhaft. Safari allein kann ihn nach einer Woche ohne Besuch vergessen.</p>
       <p class="klein">Einladungen öffnen auf dem iPhone meist weiter Safari: dort mitspielen, oder den Link kopieren und in der App unter „Ich habe eine Einladung“ einfügen.</p>
     </div>
+  </div>
+
+  <div class="blatt" id="blatt-tobi" role="dialog" aria-modal="true" aria-labelledby="tobi-h" hidden>
+    <div class="blatt-kopf"><h2 id="tobi-h">Darf Tobi sehen, wie du spielst?</h2><button type="button" class="rund" data-zu aria-label="Schließen"><svg aria-hidden="true"><use href="#z-kreuz"/></svg></button></div>
+    <p>Tobi hat diese App gebaut. Mit deinem Okay sieht er in seiner Übersicht mit deinem Namen: wann und wie lange du Tutto offen hast, ob du trainierst oder am Tisch sitzt, und wie deine Partien ausgehen.</p>
+    <p class="klein">Einzelne Würfe sieht er nicht, und nichts über die anderen an deinem Tisch. Ohne dein Okay sieht er nur Zahlen ohne Namen: auf wie vielen Geräten Tutto am Tag offen war und wie viele Partien es gab.</p>
+    <p class="klein" id="tobi-jetzt" hidden></p>
+    <div class="reihe">
+      <button type="button" class="knopf" id="tobi-ja">Okay</button>
+      <button type="button" class="knopf" id="tobi-nein">Lieber nicht</button>
+    </div>
+    <p class="klein">Ändern kannst du das jederzeit: auf der Startseite ganz unten unter „Was Tobi sieht“. „Lieber nicht“ löscht auch, was er schon hat.</p>
   </div>
 
   <div class="blatt" id="blatt-ende" role="dialog" aria-modal="true" aria-labelledby="ende-h" hidden>

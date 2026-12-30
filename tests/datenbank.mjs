@@ -14,8 +14,12 @@ import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 
 const DATEI = new URL('../supabase/tutto.sql', import.meta.url);
-const TYP = { p_code: 'text', p_wer: 'text', p_version: 'integer', p_bild: 'integer', p_stand: 'jsonb', p_bilder: 'jsonb' };
-const FUNKTIONEN = ['tutto_neu', 'tutto_lesen', 'tutto_schreiben'];
+const TYP = {
+  p_code: 'text', p_wer: 'text', p_version: 'integer', p_bild: 'integer', p_stand: 'jsonb', p_bilder: 'jsonb',
+  // Nutzung (tutto_melden, tutto_vergessen, tutto_zaehlen)
+  p_geraet: 'text', p_fassung: 'text', p_als_app: 'boolean', p_zeiten: 'jsonb', p_tun: 'jsonb', p_zahlen: 'jsonb',
+};
+const FUNKTIONEN = ['tutto_neu', 'tutto_lesen', 'tutto_schreiben', 'tutto_melden', 'tutto_vergessen', 'tutto_zaehlen'];
 
 export async function neueDatenbank() {
   const db = new PGlite();

@@ -6,7 +6,9 @@
  * kann man selbst etwas tun. Eigene Aktionen gehen an die Sitzung; was daraus wird, kommt wieder als Bilder
  * zurück. Solange die eigene Aktion unterwegs ist, rollen die Würfel schon – so merkt man das Netz nicht.
  *
- * Im Training kommt der Coach dazu: Jede Entscheidung wird vor dem Ausführen mit dem Solver bewertet.
+ * Im Training kommt auf Tobis Geräten der Coach dazu: Jede Entscheidung wird vor dem Ausführen mit dem Solver
+ * bewertet (Tobi, 30.12.2026: „Lass den Coach nur bei mir einbauen, nicht bei den anderen“ – H.coach() sagt, ob
+ * dies sein Gerät ist). Alle anderen trainieren ohne ihn: kein Urteil, kein Verlauf, keine Gewinnchance.
  */
 import { $, TEST, wuerfelSVG, augen, oeffne, schliesse, toast, beiBlatt, blattOffen, beimZumachen } from './dom.js';
 import { spielRechnung, pruefeAuswahl } from './logik.js';
@@ -22,8 +24,10 @@ let auswahl = [];             // angetippte Würfel (Positionen im Wurf)
 let endeGezeigt = -1;         // für welche Partie das Ergebnis schon aufging
 const sicht = { b: null, rollt: 0, rolltSeit: 0, markiert: [], zeile: '', band: null, niete: false, karteNeu: false, pop: false, minus: {} };
 
-// Training: der Coach
+// Training: der Coach. coach hält auch ohne ihn die Bilanz (Spiele, Siege); mitCoach schaltet Urteil,
+// Verlauf und Gewinnchance dazu – nur auf Tobis Geräten.
 let coach = null;             // {verlauf, zeige, bilanz, chance, gezaehlt}
+let mitCoach = false;
 let coachNeu = false, dp = null, dpKey = '';
 const COACH_SPEICHER = 'tutto.coach';
 
@@ -179,7 +183,7 @@ function renderTafel() {
 function renderKopf() {
   const b = sicht.b;
   let kopf = b.ende ? 'Spiel vorbei' : `Runde ${b.runde}`;
-  if (training() && coach && coach.chance !== null && !b.ende) kopf += ` · Chance ${Math.round(coach.chance * 100)}\u00a0%`;
+  if (mitCoach && coach && coach.chance !== null && !b.ende) kopf += ` · Chance ${Math.round(coach.chance * 100)}\u00a0%`;
   $('ansage-runde').textContent = kopf;
   $('ansage-text').textContent = ansageText(b);
 }
@@ -352,7 +356,7 @@ function renderKnoepfe() {
 function zeichne() {
   if (!S || !S.stand || !sicht.b) return;
   renderKopf(); renderBand(); renderTafel(); renderTisch(); renderWuerfel(); renderKnoepfe();
-  if (training()) renderCoach();
+  if (mitCoach) renderCoach();
 }
 
 // ---------- Bilder abspielen ----------
@@ -449,7 +453,7 @@ function ruhe() {
   const st = S.stand, sp = st.spiel;
   inRuhe = true;
   setze(bildVon(sp, 'ruhe'), { band: null, zeile: '' });
-  if (training() && coach && coach.chance === null && !sp.ende) rechneChance(sicht.b);
+  if (mitCoach && coach && coach.chance === null && !sp.ende) rechneChance(sicht.b);
   zeichne();
   if (st.phase === 'ende') zeigeEnde();
   S.frei(true);
@@ -527,7 +531,7 @@ function entscheideMensch(aktion) {
   const wahl = pruefeWahl(sp, auswahl);
   if (!wahl || !erlaubteAktionen(z.karte, z.wuerfel - wahl.k, z.klee).includes(aktion)) return;
   const positionen = auswahl.slice();
-  if (training()) bewerteEntscheidung(sp, wahl, aktion, positionen);
+  if (mitCoach) bewerteEntscheidung(sp, wahl, aktion, positionen);
   // Sofort zeigen, was passiert: die Würfel liegen zur Seite, und beim Weiterwürfeln rollt der Rest schon.
   const rest = z.wuerfel - wahl.k;
   sicht.b = { ...sicht.b, seite: z.seite.concat(positionen.map((p) => z.wurf[p])), wurf: z.wurf.filter((x, i) => !positionen.includes(i)) };
@@ -563,7 +567,7 @@ function zeigeEnde() {
   const siege = st.plaetze.filter((p) => p.siege).map((p) => `${p.id === S.ich.id ? 'Du' : p.name} ${p.siege}`);
   $('ende-siege').hidden = training() || st.partie < 2 || !siege.length;
   $('ende-siege').textContent = `Siege an diesem Tisch: ${siege.join(' · ')}`;
-  $('ende-zahlen').hidden = $('ende-verlauf').hidden = !training();
+  $('ende-zahlen').hidden = $('ende-verlauf').hidden = !mitCoach;
   $('ende-lobby').hidden = training() || !l.chef;
   $('ende-neu').hidden = !training() && !l.chef;
   $('ende-neu').textContent = training() ? 'Neues Spiel' : 'Nochmal spielen';
@@ -571,7 +575,7 @@ function zeigeEnde() {
   warteEl.hidden = training() || l.chef;
   if (!warteEl.hidden) { const c = chefPlatz(st); warteEl.textContent = c >= 0 ? `${P(c).name} kann die nächste Partie starten.` : 'Der Gastgeber ist nicht mehr am Tisch.'; }
   if (training()) {
-    const p = partieZahlen();
+    const p = mitCoach ? partieZahlen() : { n: 0, gut: 0, verlust: 0 };
     if (p.n) text += ` ${p.gut === p.n ? 'Alle deine Entscheidungen waren optimal.' : `Bei ${p.n - p.gut} von ${p.n} Entscheidungen ging es besser.`}`;
     $('ende-anzahl').textContent = String(p.n);
     $('ende-optimal').textContent = p.n ? String(p.gut) : '–';
@@ -582,6 +586,11 @@ function zeigeEnde() {
       if (e.sieger.length === 1 && e.sieger[0] === 0) coach.bilanz.siege++;
       coach.chance = null;
       merkeCoach();
+      // Für Tobis Übersicht (js/melden.js): ohne Namen eine Trainingspartie mehr; mit Namen – nach „Okay“ –, wie
+      // sie ausging. Die Zahlen des Coachs stehen nur dabei, wo es ihn gibt.
+      if (H.zaehle) H.zaehle('training');
+      const aus = e.sieger.length > 1 ? 'unentschieden' : (e.sieger[0] === 0 ? 'gewonnen' : 'verloren');
+      if (H.melde) H.melde('training_ende', `${aus} · ${zahlDE(sp.stand[0])} : ${zahlDE(sp.stand[1])} · ${sp.runde} ${sp.runde === 1 ? 'Runde' : 'Runden'}${mitCoach && p.n ? ` · ${p.gut} von ${p.n} Entscheidungen optimal` : ''}`);
     }
   }
   $('ende-text').textContent = text;
@@ -769,6 +778,7 @@ function renderMenue() {
     $('bil-spiele').textContent = String(b.spiele);
     $('bil-siege').textContent = String(b.siege);
     $('bil-quote').textContent = b.entscheidungen ? `${Math.round(100 * b.optimal / b.entscheidungen)}\u00a0%` : '–';
+    $('bil-quote').parentElement.hidden = !mitCoach;
   }
 }
 
@@ -781,8 +791,9 @@ export const tisch = {
     abbrechen();
     inRuhe = false; beschaeftigt = false; auswahl = []; endeGezeigt = -1; dpKey = '';
     sicht.b = null; sicht.band = null; sicht.zeile = ''; sicht.minus = {};
-    $('coach').hidden = !training();
-    $('spiel-fuss').textContent = training() ? 'Der Coach rechnet mit einem Solver für zwei Spieler. Am Online-Tisch gibt es ihn nicht.' : '';
+    mitCoach = training() && !!(H.coach && H.coach());
+    $('coach').hidden = !mitCoach;
+    $('spiel-fuss').textContent = mitCoach ? 'Der Coach rechnet mit einem Solver für zwei Spieler. Am Online-Tisch gibt es ihn nicht.' : '';
     if (training()) ladeCoach(); else coach = null;
     if (S.stand) ruhe();
   },

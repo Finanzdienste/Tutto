@@ -27,17 +27,22 @@ export const UA = {
 /**
  * Ein Handy. datenbank: Dahin gehen die Aufrufe an den Server (ohne: kein Netz zum Server).
  * test: landet als window.__TUTTO_TEST in der Seite – {tempo: 0} ohne Pausen, {takt: 0.05} schnelleres Nachsehen,
- * {ohneWorker: true} ohne Service Worker.
+ * {ohneWorker: true} ohne Service Worker, {melden: true} meldet die Nutzung wie ein echtes Gerät (js/melden.js;
+ * meldenWarten und meldenTakt in Millisekunden).
+ * netz: {an: false} schneidet das Handy vom Server ab, {verlust: true} lässt nur die Antworten verloren gehen.
  * ua: als welcher Browser sich das Handy ausgibt (UA.android, UA.iphone; ohne: Chromium, wie es ist).
  * alsApp: Die Seite läuft wie die installierte App (display-mode: standalone) statt im Browser.
  * breite: Breite des Bildschirms in CSS-Pixeln.
+ * tobi: Das ist Tobis Gerät – dort ist seine Übersicht „Meine Apps“ angemeldet (im gemeinsamen Speicher liegt
+ * apps.pass.v1). Nur dort gibt es den Coach, und nur dort fragt die App nicht, ob Tobi die Nutzung sehen darf.
  */
-export async function handy(browser, { datenbank = null, test = { tempo: 0, takt: 0.05, ohneWorker: true }, dunkel = false, netz = { an: true }, ua = '', alsApp = false, breite = 360 } = {}) {
+export async function handy(browser, { datenbank = null, test = { tempo: 0, takt: 0.05, ohneWorker: true }, dunkel = false, netz = { an: true }, ua = '', alsApp = false, breite = 360, tobi = false } = {}) {
   const ctx = await browser.newContext({
     viewport: { width: breite, height: 740 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'de-DE',
     colorScheme: dunkel ? 'dark' : 'light', serviceWorkers: test.ohneWorker ? 'block' : 'allow', ...(ua ? { userAgent: ua } : {}),
   });
   await ctx.addInitScript((t) => { window.__TUTTO_TEST = t; }, test);
+  if (tobi) await ctx.addInitScript(() => { try { if (!localStorage.getItem('apps.pass.v1')) localStorage.setItem('apps.pass.v1', JSON.stringify('nur-im-test')); } catch { /* ohne Speicher */ } });
   if (alsApp) {
     await ctx.addInitScript(() => {
       const echt = window.matchMedia.bind(window);
@@ -51,6 +56,8 @@ export async function handy(browser, { datenbank = null, test = { tempo: 0, takt
     if (req.method() === 'OPTIONS') { await route.fulfill({ status: 204, headers: cors }); return; }
     const name = new URL(req.url()).pathname.split('/').pop();
     const r = await datenbank.ruf(name, req.postDataJSON());
+    // netz.verlust: Der Server hat gearbeitet, aber die Antwort kommt nicht an – das Gemeinste, was ein Netz tun kann.
+    if (netz.verlust) { await route.abort('connectionreset'); return; }
     await route.fulfill({ status: r.status, contentType: 'application/json', headers: cors, body: JSON.stringify(r.body) });
   });
   const seite = await ctx.newPage();
@@ -61,4 +68,7 @@ export async function handy(browser, { datenbank = null, test = { tempo: 0, takt
 }
 
 export const sichtbar = (seite, sel) => seite.locator(sel).isVisible();
+/** Läuft gerade das Training? Am Tisch sitzen dann genau „Du“ und „Bot“ (den Coach gibt es nur bei Tobi). */
+export const imTraining = (seite) => seite.evaluate(() => !document.getElementById('s-spiel').hidden
+  && [...document.querySelectorAll('#tafel .spieler .n')].map((n) => n.textContent).join('|') === 'Du|Bot');
 export const text = async (seite, sel) => (await seite.locator(sel).innerText()).replace(/\s+/g, ' ').trim();

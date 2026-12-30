@@ -70,15 +70,12 @@ await T.reload();
 await T.waitForSelector('#name-zeile:not([hidden])');
 await foto(T, 'start');
 
-// ---- Training: eine Entscheidung, die nicht optimal war
-await gibVor(T, [K('600'), ...W(1, 5, 2, 2, 3, 4), K('stop'), K('300'), ...W(1, 1, 5, 3, 4, 6)]);
+// ---- Training gegen den Bot (ohne Coach – den gibt es nur auf Tobis Geräten, im Dialog sehen ihn alle)
+await gibVor(T, [K('300'), ...W(1, 1, 5, 3, 4, 6)]);
 await T.click('#training-knopf');
 await T.waitForFunction(() => !document.getElementById('alle-knopf').hidden);
-await T.click('#alle-knopf');
-await T.click('#k-links');
-await T.waitForFunction(() => document.getElementById('urteil-titel').textContent !== 'Coach' && !document.getElementById('alle-knopf').hidden);
-await T.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
-await new Promise((r) => setTimeout(r, 900));
+await T.click('#wurf [data-pos="0"]');
+await T.click('#wurf [data-pos="1"]');
 await foto(T, 'training');
 
 await browser.close();

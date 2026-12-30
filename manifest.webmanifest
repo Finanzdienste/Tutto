@@ -1,7 +1,7 @@
 {
   "name": "Tutto – Würfelspiel für die Familie",
   "short_name": "Tutto",
-  "description": "Tutto zusammen spielen: jeder am eigenen Handy, freie Plätze übernehmen Bots. Dazu ein Training mit Coach, das ohne Internet läuft. Inoffizielle Umsetzung.",
+  "description": "Tutto zusammen spielen: jeder am eigenen Handy, freie Plätze übernehmen Bots. Dazu ein Training gegen den Bot, das ohne Internet läuft. Inoffizielle Umsetzung.",
   "id": "/Tutto/",
   "start_url": ".",
   "scope": ".",
@@ -23,7 +23,7 @@
   "screenshots": [
     { "src": "bilder/tisch.png", "sizes": "720x1480", "type": "image/png", "form_factor": "narrow", "label": "Am Tisch: Karte, Würfel und der Stand aller Spieler" },
     { "src": "bilder/lobby.png", "sizes": "720x1480", "type": "image/png", "form_factor": "narrow", "label": "Tisch aufmachen, Familie einladen, Bots dazusetzen" },
-    { "src": "bilder/training.png", "sizes": "720x1480", "type": "image/png", "form_factor": "narrow", "label": "Training: Der Coach sagt, ob die Entscheidung optimal war" },
+    { "src": "bilder/training.png", "sizes": "720x1480", "type": "image/png", "form_factor": "narrow", "label": "Training: allein gegen den Bot, auch ohne Internet" },
     { "src": "bilder/start.png", "sizes": "720x1480", "type": "image/png", "form_factor": "narrow", "label": "Zusammen spielen oder allein trainieren" }
   ]
 }

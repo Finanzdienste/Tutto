@@ -1,4 +1,4 @@
--- Tutto – Online-Tische
+-- Tutto – Online-Tische (und weiter unten: Nutzung für Tobis Übersicht „Meine Apps“)
 --
 -- Supabase-Projekt vjyohppohmvhhxgwouti (dasselbe wie Freizeit, Boxenstopp und Meine Apps). Eingespielt wird
 -- diese Datei über den Supabase-Connector als Migration, nachdem tests/test-sql.mjs grün ist. Sie lässt sich
@@ -220,6 +220,244 @@ revoke all on function tutto_neu(text, text, jsonb), tutto_lesen(text, text, int
 grant execute on function tutto_neu(text, text, jsonb), tutto_lesen(text, text, integer, integer),
                           tutto_schreiben(text, text, integer, jsonb, jsonb, integer)
   to anon;
+
+-- ============================================================================================================
+-- Nutzung – für Tobis Übersicht „Meine Apps“ (Tutto t3, 30.12.2026)
+--
+-- Tobi: „Außerdem will ich die Nutzung im Detail unter meine Apps sehen können“. Die Übersicht
+-- (https://finanzdienste.github.io/Apps/, Repo Finanzdienste/Apps) liest das Folgende über apps_uebersicht(pass);
+-- von außen kommt niemand an die Tabellen.
+--
+-- Zwei Stufen (js/melden.js in der App):
+--   Ohne Namen, immer     tutto_tage: je Tag, auf wie vielen Geräten Tutto offen war, wie viele Trainingspartien
+--                         und wie viele Partien am Online-Tisch zu Ende gingen. Jedes Gerät meldet sich dafür
+--                         einmal am Tag über tutto_zaehlen – ohne Kennung, nur mit einer zufälligen Nummer je
+--                         Meldung, damit nichts doppelt zählt. Die Partien am Tisch zählt ein Trigger.
+--   Mit Namen, nach „Okay“ tutto_geraet, tutto_nutzung, tutto_tun: wann die App offen ist und wo man gerade ist
+--                         (je Gerät, zwei Minuten und Ort eine Zeile) und was passiert – Tisch aufgemacht, an
+--                         einen Tisch gesetzt, Partie gestartet, Partie beendet (eigener Platz, eigene Punkte),
+--                         Training beendet, als App installiert. Die App fragt jeden einmal („Darf Tobi sehen,
+--                         wie du spielst?“); erst nach „Okay“ ruft sie tutto_melden. „Lieber nicht“ ruft
+--                         tutto_vergessen – dann ist auch weg, was schon da war. Tobis eigene Geräte fragt die
+--                         App nicht.
+-- Nie hier: einzelne Würfe oder Entscheidungen, Namen oder Punkte der anderen am Tisch, der Code eines Tischs.
+-- geraet ist eine zufällige Kennung nur fürs Melden – nicht die, mit der ein Handy am Tisch sitzt.
+--
+-- Grenzen: 300 Zeiten und 300 Ereignisse je Aufruf, nur aus den letzten 30 Tagen; 300 Geräte, 40 neue am Tag;
+-- 60 Zählungen je Aufruf. Zeiten und Ereignisse, die älter sind als 120 Tage, fallen weg, ebenso Geräte, die so
+-- lange still waren. Die Zahlen je Tag bleiben (eine Zeile je Tag, ohne Namen).
+
+create table if not exists tutto_geraet (
+  geraet   text primary key,
+  wer      text not null default '',          -- der Name aus der App, wie zuletzt gemeldet
+  fassung  text not null default '',          -- Fassung der App (t3, …)
+  als_app  boolean not null default false,    -- läuft installiert, nicht im Browser
+  erstmals timestamptz not null default now(),
+  zuletzt  timestamptz not null default now()
+);
+create table if not exists tutto_nutzung (
+  geraet text not null references tutto_geraet (geraet) on delete cascade,
+  eimer  bigint not null,                     -- Zwei-Minuten-Fenster: Sekunden seit 1970 durch 120
+  wo     text not null,                       -- start | lobby | tisch | training
+  zeit   timestamptz not null,
+  primary key (geraet, eimer, wo)
+);
+create index if not exists tutto_nutzung_zeit on tutto_nutzung (zeit);
+create table if not exists tutto_tun (
+  geraet text not null references tutto_geraet (geraet) on delete cascade,
+  nr     text not null,                       -- zufällige Nummer der Zeile: doppelt kommt nichts an
+  zeit   timestamptz not null,
+  was    text not null,
+  mehr   text not null default '',
+  primary key (geraet, nr)
+);
+create index if not exists tutto_tun_zeit on tutto_tun (zeit);
+create table if not exists tutto_tage (
+  tag      date primary key,
+  offen    integer not null default 0,
+  training integer not null default 0,
+  partien  integer not null default 0
+);
+create table if not exists tutto_gezaehlt (
+  nr   text primary key,                      -- zufällige Nummer einer Zählung, sonst nichts
+  zeit timestamptz not null default now()
+);
+comment on table tutto_geraet is 'Tutto t3: Geräte, deren Besitzer in der App „Okay“ gesagt hat (und Tobis eigene) – Name, Fassung, zuletzt. Lesen nur über apps_uebersicht(pass).';
+comment on table tutto_nutzung is 'Tutto t3: wann die App offen ist und wo (je Gerät, zwei Minuten und Ort eine Zeile) – nur nach „Okay“. Lesen nur über apps_uebersicht(pass).';
+comment on table tutto_tun is 'Tutto t3: was in der App passiert (Tisch, Partie, Training) – nur nach „Okay“. Lesen nur über apps_uebersicht(pass).';
+comment on table tutto_tage is 'Tutto t3: Zahlen je Tag ohne Namen und ohne Kennung – Geräte, Trainingspartien, Partien am Tisch. Lesen nur über apps_uebersicht(pass).';
+comment on table tutto_gezaehlt is 'Tutto t3: zufällige Nummern schon gezählter Meldungen (damit nichts doppelt zählt), 40 Tage.';
+
+alter table tutto_geraet enable row level security;
+alter table tutto_nutzung enable row level security;
+alter table tutto_tun enable row level security;
+alter table tutto_tage enable row level security;
+alter table tutto_gezaehlt enable row level security;
+
+drop function if exists tutto_melden(text, text, text, boolean, jsonb, jsonb);
+drop function if exists tutto_vergessen(text);
+drop function if exists tutto_zaehlen(jsonb);
+
+-- Nach „Okay“ (oder auf Tobis Gerät): die gemerkten Zeiten und Ereignisse dieses Geräts.
+-- p_zeiten: [{"zeit": "2026-12-30T17:00:00.000Z", "wo": "tisch"}], p_tun: [{"nr", "zeit", "was", "mehr"}].
+-- Fehler: 'ungültige Kennung', 'zu viel auf einmal', 'zu viele Geräte', 'zu viele neue Geräte'.
+create or replace function tutto_melden(p_geraet text, p_wer text, p_fassung text, p_als_app boolean,
+                                        p_zeiten jsonb default '[]'::jsonb, p_tun jsonb default '[]'::jsonb)
+returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_wer text := left(btrim(regexp_replace(coalesce(p_wer, ''), '[[:cntrl:]]+', ' ', 'g')), 20);
+  v_fassung text := case when coalesce(p_fassung, '') ~ '^[a-z][0-9]{1,4}$' then p_fassung else '' end;
+  n_zeiten integer := 0;
+  n_tun integer := 0;
+begin
+  if p_geraet is null or p_geraet !~ '^[a-z0-9]{16,40}$' then
+    raise exception 'ungültige Kennung';
+  end if;
+  if p_zeiten is null or jsonb_typeof(p_zeiten) <> 'array' or jsonb_array_length(p_zeiten) > 300
+     or p_tun is null or jsonb_typeof(p_tun) <> 'array' or jsonb_array_length(p_tun) > 300 then
+    raise exception 'zu viel auf einmal';
+  end if;
+  -- Wer 120 Tage still war, fällt weg (mit seinen Zeiten und Ereignissen) – bei jedem Aufruf, nicht erst, wenn
+  -- ein neues Gerät Platz braucht.
+  delete from tutto_geraet where zuletzt < now() - interval '120 days' and geraet <> p_geraet;
+  if not exists (select 1 from tutto_geraet where geraet = p_geraet) then
+    if (select count(*) from tutto_geraet) >= 300 then
+      raise exception 'zu viele Geräte';
+    end if;
+    if (select count(*) from tutto_geraet where erstmals > now() - interval '1 day') >= 40 then
+      raise exception 'zu viele neue Geräte';
+    end if;
+  end if;
+  insert into tutto_geraet (geraet, wer, fassung, als_app)
+    values (p_geraet, v_wer, v_fassung, coalesce(p_als_app, false))
+    on conflict (geraet) do update
+      set wer = excluded.wer, fassung = excluded.fassung, als_app = excluded.als_app, zuletzt = now();
+
+  insert into tutto_nutzung (geraet, eimer, wo, zeit)
+  select p_geraet, t.eimer, t.wo, min(t.z)
+  from (select floor(extract(epoch from y.z) / 120)::bigint as eimer, y.wo, y.z
+        from (select case when coalesce(x ->> 'zeit', '') ~ '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$'
+                          then (x ->> 'zeit')::timestamptz end as z,
+                     x ->> 'wo' as wo
+              from jsonb_array_elements(p_zeiten) x
+              where jsonb_typeof(x) = 'object') y
+        where y.z is not null and y.z > now() - interval '30 days' and y.z < now() + interval '5 minutes'
+          and y.wo in ('start', 'lobby', 'tisch', 'training')) t
+  group by t.eimer, t.wo
+  on conflict (geraet, eimer, wo) do nothing;
+  get diagnostics n_zeiten = row_count;
+
+  insert into tutto_tun (geraet, nr, zeit, was, mehr)
+  select distinct on (t.nr) p_geraet, t.nr, t.z, t.was, t.mehr
+  from (select x ->> 'nr' as nr,
+               case when coalesce(x ->> 'zeit', '') ~ '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?Z$'
+                    then (x ->> 'zeit')::timestamptz end as z,
+               x ->> 'was' as was,
+               left(btrim(regexp_replace(coalesce(x ->> 'mehr', ''), '[[:cntrl:]]+', ' ', 'g')), 120) as mehr
+        from jsonb_array_elements(p_tun) x
+        where jsonb_typeof(x) = 'object') t
+  where t.nr ~ '^[a-z0-9]{8,24}$'
+    and t.was in ('tisch_neu', 'tisch_dazu', 'partie_start', 'partie_ende', 'training_ende', 'installiert')
+    and t.z is not null and t.z > now() - interval '30 days' and t.z < now() + interval '5 minutes'
+  order by t.nr, t.z
+  on conflict (geraet, nr) do nothing;
+  get diagnostics n_tun = row_count;
+
+  delete from tutto_nutzung where zeit < now() - interval '120 days';
+  delete from tutto_tun where zeit < now() - interval '120 days';
+  return jsonb_build_object('zeiten', n_zeiten, 'tun', n_tun);
+end $$;
+
+-- „Lieber nicht“: alles von diesem Gerät weg. Die Kennung kennt nur das Gerät selbst.
+create or replace function tutto_vergessen(p_geraet text)
+returns integer
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  n integer;
+begin
+  if p_geraet is null or p_geraet !~ '^[a-z0-9]{16,40}$' then
+    raise exception 'ungültige Kennung';
+  end if;
+  delete from tutto_geraet where geraet = p_geraet;   -- nimmt Zeiten und Ereignisse mit
+  get diagnostics n = row_count;
+  return n;
+end $$;
+
+-- Ohne Namen: p_zahlen ist [{"nr": "<zufällig>", "tag": "2026-12-30", "was": "offen" | "training"}]. Jede Nummer
+-- zählt einmal – kommt die Antwort nicht an und das Gerät schickt noch einmal, ändert sich nichts.
+-- Fehler: 'zu viel auf einmal', 'zu viel gezählt'.
+create or replace function tutto_zaehlen(p_zahlen jsonb)
+returns integer
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  heute date := (now() at time zone 'Europe/Berlin')::date;
+  n integer;
+begin
+  if p_zahlen is null or jsonb_typeof(p_zahlen) <> 'array' or jsonb_array_length(p_zahlen) > 60 then
+    raise exception 'zu viel auf einmal';
+  end if;
+  delete from tutto_gezaehlt where zeit < now() - interval '40 days';
+  if (select count(*) from tutto_gezaehlt) >= 20000 then
+    raise exception 'zu viel gezählt';
+  end if;
+  with gemeldet as (
+    select distinct on (y.nr) y.nr, y.tag::date as tag, y.was
+    from (select x ->> 'nr' as nr, x ->> 'tag' as tag, x ->> 'was' as was
+          from jsonb_array_elements(p_zahlen) x
+          where jsonb_typeof(x) = 'object') y
+    where y.nr ~ '^[a-z0-9]{12,24}$' and y.was in ('offen', 'training')
+      and y.tag ~ '^\d{4}-\d{2}-\d{2}$'
+      and case when y.tag ~ '^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$' then y.tag >= to_char(heute - 30, 'YYYY-MM-DD') and y.tag <= to_char(heute + 1, 'YYYY-MM-DD') else false end
+    order by y.nr
+  ), neu as (
+    insert into tutto_gezaehlt (nr) select g.nr from gemeldet g
+    on conflict (nr) do nothing
+    returning nr
+  ), summe as (
+    select g.tag, count(*) filter (where g.was = 'offen') as offen, count(*) filter (where g.was = 'training') as training
+    from gemeldet g join neu using (nr)
+    group by g.tag
+  )
+  insert into tutto_tage (tag, offen, training)
+  select s.tag, s.offen, s.training from summe s
+  on conflict (tag) do update
+    set offen = least(tutto_tage.offen + excluded.offen, 100000),
+        training = least(tutto_tage.training + excluded.training, 100000);
+  get diagnostics n = row_count;
+  return n;
+end $$;
+
+-- Partien am Online-Tisch: Der Server kennt die Regeln nicht, aber der Stand sagt, wann eine Partie zu Ende ist
+-- (phase wird 'ende'). Der Trigger zählt das je Tag – ohne Namen, ohne Tisch – und fängt jeden eigenen Fehler
+-- ab: Das Zählen darf nie einen Zug am Tisch kaputt machen.
+create or replace function tutto_partie_zaehlen()
+returns trigger
+language plpgsql security definer set search_path = public, pg_temp as $$
+begin
+  begin
+    if new.stand ->> 'phase' = 'ende' and old.stand ->> 'phase' is distinct from 'ende' then
+      insert into tutto_tage (tag, partien) values ((now() at time zone 'Europe/Berlin')::date, 1)
+      on conflict (tag) do update set partien = least(tutto_tage.partien + 1, 100000);
+    end if;
+  exception when others then
+    null;
+  end;
+  return null;
+end $$;
+drop trigger if exists tutto_partie on tutto_tisch;
+create trigger tutto_partie after update on tutto_tisch
+  for each row execute function tutto_partie_zaehlen();
+comment on trigger tutto_partie on tutto_tisch is 'Tutto t3: zählt beendete Partien je Tag in tutto_tage. Fängt jeden eigenen Fehler ab.';
+
+revoke all on table tutto_geraet, tutto_nutzung, tutto_tun, tutto_tage, tutto_gezaehlt from public, anon, authenticated, service_role;
+revoke all on function tutto_melden(text, text, text, boolean, jsonb, jsonb), tutto_vergessen(text), tutto_zaehlen(jsonb),
+                       tutto_partie_zaehlen()
+  from public, anon, authenticated, service_role;
+grant execute on function tutto_melden(text, text, text, boolean, jsonb, jsonb), tutto_vergessen(text), tutto_zaehlen(jsonb)
+  to anon;
+-- Ende Nutzung
+-- ============================================================================================================
 
 -- PostgREST die neuen Funktionen sofort zeigen, statt auf den nächsten Neustart seines Zwischenspeichers zu warten.
 notify pgrst, 'reload schema';

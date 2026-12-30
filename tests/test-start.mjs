@@ -7,7 +7,7 @@
  * Den Dialog des Browsers gibt es im Test nicht – das Ereignis beforeinstallprompt wird nachgestellt.
  */
 import { check, gleich, fertig } from './pruefen.mjs';
-import { starteBrowser, starteServer, handy, APP_URL, text, UA } from './browser.mjs';
+import { starteBrowser, starteServer, handy, APP_URL, text, UA, imTraining } from './browser.mjs';
 import { neueDatenbank } from './datenbank.mjs';
 
 const D = await neueDatenbank();
@@ -222,16 +222,19 @@ await A.waitForSelector('#s-start:not([hidden])');
 // ---------- Kurzbefehl am App-Symbol: Training ----------
 await A.goto(`${APP_URL}#training`);
 await A.waitForSelector('#s-spiel:not([hidden])');
-check('…/#training startet das Training, das # verschwindet aus der Adresse', await sichtbar(A, '#coach') && !A.url().includes('#'));
+await A.waitForFunction(() => document.querySelectorAll('#tafel .spieler').length === 2);
+check('…/#training startet das Training, das # verschwindet aus der Adresse', await imTraining(A) && !A.url().includes('#'));
 await A.goBack();
 await A.waitForSelector('#s-start:not([hidden])');
 check('zurück: Startseite, der Name steht noch da', (await text(A, '#name-anzeige')) === 'Lea');
 await A.evaluate(() => { location.hash = '#training'; });
 await A.waitForSelector('#s-spiel:not([hidden])');
-check('Kurzbefehl, während die App schon offen ist: auch ins Training', await sichtbar(A, '#coach') && !A.url().includes('#'));
+await A.waitForFunction(() => document.querySelectorAll('#tafel .spieler').length === 2);
+check('Kurzbefehl, während die App schon offen ist: auch ins Training', await imTraining(A) && !A.url().includes('#'));
 await A.reload();
 await A.waitForSelector('#s-spiel:not([hidden])');
-check('neu laden: weiter im Training', await sichtbar(A, '#coach'));
+await A.waitForFunction(() => document.querySelectorAll('#tafel .spieler').length === 2);
+check('neu laden: weiter im Training', await imTraining(A));
 
 for (const [name, h] of [['Tobi', tobi], ['Kim', kim], ['iPhone', iphone], ['schmal', anderes], ['App', app]]) check(`kein Fehler in der Seite (${name})`, h.fehler.length === 0, h.fehler.slice(0, 3));
 

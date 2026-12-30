@@ -26,12 +26,14 @@ const wuerfel = (seite, pos) => seite.locator(`#wurf [data-pos="${pos}"]`);
 const gedrueckt = (seite) => seite.evaluate(() => [...document.querySelectorAll('#wurf .w')].map((w) => (w.getAttribute('aria-pressed') === 'true' ? 1 : 0)).join(''));
 
 // ---------- Startseite ----------
-const h = await handy(browser);
+// Den Coach gibt es nur auf Tobis Geräten (unten: ein anderes Handy trainiert ohne ihn).
+const h = await handy(browser, { tobi: true });
 const s = h.seite;
 await s.goto(APP_URL);
 check('Startseite: Titel und beide Wege', (await text(s, '.marke h1')) === 'Tutto' && await s.locator('#tisch-neu').isVisible() && (await text(s, '#training-knopf')) === 'Training starten');
 check('Startseite: nichts ragt über den Rand', (await breite(s)) <= 360, await breite(s));
 check('Startseite: kein alter Tisch, keine Fehlermeldung', !(await s.locator('#start-zurueck').isVisible()) && !(await s.locator('#start-meldung').isVisible()));
+check('Tobis Gerät: Die Startseite kündigt den Coach an', /Coach/.test(await text(s, '#s-start')));
 await s.click('[data-blatt="blatt-regeln"]');
 check('Regeln gehen auf', await s.locator('#blatt-regeln').isVisible() && /Plus\/Minus/.test(await text(s, '#blatt-regeln')) && /inoffizielle/.test(await text(s, '#blatt-regeln')));
 await s.click('#blatt-regeln [data-zu]');
@@ -161,6 +163,61 @@ for (let i = 0; i < 4000 && partien < 2; i++) {
 check('zwei ganze Partien über die Knöpfe gespielt', partien === 2, partien);
 check('dabei kein Fehler in der Seite', h.fehler.length === 0, h.fehler.slice(0, 3));
 check('nichts ragt über den Rand (Ergebnis offen)', (await breite(s)) <= 360);
+
+// ---------- Alle anderen: Training ohne Coach ----------
+// Tobi, 30.12.2026: „Lass den Coach nur bei mir einbauen, nicht bei den anderen.“ Auf einem Gerät, auf dem
+// „Meine Apps“ nicht angemeldet ist, steht vom Coach nichts da – nicht auf der Startseite, nicht in den Regeln,
+// nicht am Tisch und nicht am Ende. Trainieren kann man trotzdem.
+const g = await handy(browser);
+const a = g.seite;
+const sichtbarerText = (seite) => seite.evaluate(() => document.body.innerText);
+await a.goto(APP_URL);
+check('anderes Gerät: Die Startseite sagt nichts vom Coach', !/Coach/i.test(await sichtbarerText(a)) && /Allein gegen den Bot/.test(await text(a, '#s-start')));
+await a.click('[data-blatt="blatt-regeln"]');
+check('… die Regeln auch nicht', !/Coach/i.test(await sichtbarerText(a)) && /Im Training wird der Stapel vor jeder Karte neu gemischt\./.test(await text(a, '#blatt-regeln')));
+await a.click('#blatt-regeln [data-zu]');
+await gibVor(a, [K('600'), ...W(1, 5, 2, 2, 3, 4), K('stop'), K('300'), ...W(1, 1, 5, 3, 4, 6)]);
+await a.click('#training-knopf');
+await dranBin(a);
+check('Training ohne Coach: kein Coach-Kasten, keine Gewinnchance, kein Hinweis unter dem Tisch', !(await a.locator('#coach').isVisible()) && !/Chance/.test(await text(a, '#ansage')) && (await text(a, '#spiel-fuss')) === '' && !/Coach/i.test(await sichtbarerText(a)));
+await a.click('#alle-knopf');
+await a.click('#k-links');
+await dranBin(a);
+check('nach einer Entscheidung: weiter kein Urteil, der Zug zählt (150 Punkte)', !(await a.locator('#coach').isVisible()) && (await text(a, '#tafel .spieler:first-child .punkte')) === '150' && !/optimal/i.test(await sichtbarerText(a)));
+check('ohne Coach wird nichts bewertet und nichts gemerkt', await a.evaluate(() => { const c = JSON.parse(localStorage.getItem('tutto.coach') || 'null'); return !c || (c.verlauf.length === 0 && c.bilanz.entscheidungen === 0); }));
+await a.click('#menue-knopf');
+check('Menü ohne Coach: Spiele und Siege, keine Quote', await a.locator('#menue-bilanz').isVisible() && await a.locator('#bil-spiele').isVisible() && !(await a.locator('#bil-quote').isVisible()) && !/optimal/i.test(await text(a, '#blatt-menue')));
+// Bis zum Ende: ein Stand kurz vor Schluss, ein Wurf, aufhören. Erst zur Startseite – sonst zöge das Training
+// nach dem Neuladen von selbst die Karte, bevor der Test sie vorgegeben hat.
+await a.click('#menue-start');
+await a.waitForSelector('#s-start:not([hidden])');
+await a.evaluate((d) => { localStorage.setItem('tutto.training', JSON.stringify(d)); }, { stand, wids: [] });
+await a.reload();
+await gibVor(a, [K('200'), ...W(1, 2, 2, 3, 3, 4)]);
+await a.click('#training-knopf');
+await dranBin(a);
+await wuerfel(a, 0).click();
+await a.click('#k-links');
+await a.waitForSelector('#blatt-ende:not([hidden])');
+check('Ende ohne Coach: Ergebnis und „Neues Spiel“, keine Coach-Zahlen, kein Verlauf', (await text(a, '#ende-h')) === 'Du gewinnst' && (await text(a, '#ende-neu')) === 'Neues Spiel'
+  && !(await a.locator('#ende-zahlen').isVisible()) && !(await a.locator('#ende-verlauf').isVisible()) && !/Entscheidung|optimal|Coach/i.test(await text(a, '#blatt-ende')));
+await a.click('#blatt-ende [data-zu]');
+await a.click('#menue-knopf');
+check('die Bilanz zählt auch ohne Coach: ein Spiel, ein Sieg', (await text(a, '#bil-spiele')) === '1' && (await text(a, '#bil-siege')) === '1');
+await a.click('#menue-start');
+await a.waitForSelector('#s-start:not([hidden])');
+// Meldet sich Tobi auf diesem Gerät in „Meine Apps“ an, ist der Coach beim nächsten Start da – und nach „Abmelden“ wieder weg.
+await a.evaluate(() => localStorage.setItem('apps.pass.v1', JSON.stringify('nur-im-test')));
+await a.reload();
+check('in „Meine Apps“ angemeldet: Die Startseite kündigt den Coach an', /Coach/.test(await text(a, '#s-start')));
+await a.click('#training-knopf');
+await a.waitForSelector('#s-spiel:not([hidden])');
+check('… und im Training ist er da (die beendete Partie zeigt jetzt auch ihre Coach-Zahlen)', await a.evaluate(() => !document.getElementById('coach').hidden && !document.getElementById('ende-zahlen').hidden));
+await a.evaluate(() => localStorage.removeItem('apps.pass.v1'));
+await a.reload();
+await a.waitForSelector('#s-spiel:not([hidden])');
+check('abgemeldet: Der Coach ist wieder weg', await a.evaluate(() => document.getElementById('coach').hidden && document.getElementById('ende-zahlen').hidden));
+check('auch dabei kein Fehler in der Seite', g.fehler.length === 0, g.fehler.slice(0, 3));
 
 await browser.close();
 server.close();

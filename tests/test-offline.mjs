@@ -7,14 +7,17 @@
  */
 import { readFileSync } from 'node:fs';
 import { check, gleich, fertig } from './pruefen.mjs';
-import { starteBrowser, handy, text } from './browser.mjs';
+import { starteBrowser, handy, text, imTraining } from './browser.mjs';
 import { starte } from './server.mjs';
 
 const PORT = 8096, URL_APP = `http://127.0.0.1:${PORT}/`;
 const version = readFileSync(new URL('../sw.js', import.meta.url), 'utf8').match(/const VERSION = '([^']+)'/)[1];
 let server = await starte(PORT, 600);                 // mit Haltbarkeit, wie GitHub Pages
 const browser = await starteBrowser();
-const h = await handy(browser, { test: { tempo: 0 } });   // ohne Datenbank: Der Server der Tische ist nicht erreichbar
+// Tobis Gerät – dort gibt es den Coach, und der muss ohne Netz urteilen. Ohne Datenbank: Der Server der Tische
+// ist nicht erreichbar.
+// Es meldet seine Nutzung wie ein echtes Gerät (js/melden.js) – ohne Netz muss das liegen bleiben.
+const h = await handy(browser, { test: { tempo: 0, melden: true, meldenWarten: 20 }, tobi: true });
 const s = h.seite;
 const anfragen = [];
 h.ctx.on('request', (r) => anfragen.push(r.url()));
@@ -56,17 +59,24 @@ check('das Training läuft ohne Netz', entscheidungen >= 12 || await s.locator('
 check('der Coach urteilt ohne Netz', (await text(s, '#urteil-titel')) !== 'Coach');
 await s.reload();
 await s.waitForFunction(() => !document.getElementById('s-spiel').hidden);
-check('neu laden ohne Netz: zurück im Training', await s.locator('#coach').isVisible());
+check('neu laden ohne Netz: zurück im Training, mit dem Coach', await imTraining(s) && await s.locator('#coach').isVisible());
 await s.click('#menue-knopf');
 await s.click('#menue-start');
 await s.goto(`${URL_APP}#training`);
 await s.waitForFunction(() => !document.getElementById('s-spiel').hidden);
-check('ohne Netz: Der Kurzbefehl …/#training führt ins Training', await s.locator('#coach').isVisible() && !s.url().includes('#'));
+check('ohne Netz: Der Kurzbefehl …/#training führt ins Training', await imTraining(s) && !s.url().includes('#'));
 await s.click('#menue-knopf');
 await s.click('#menue-start');
 await s.click('#tisch-neu');
 await s.waitForSelector('#start-meldung:not([hidden])');
 check('ein Online-Tisch sagt ohne Netz, dass er Internet braucht', /Keine Verbindung/.test(await text(s, '#start-meldung')) && /Training auch ohne/.test(await text(s, '#start-meldung')) && await s.locator('#s-start').isVisible());
+
+// ---- Was für Tobis Übersicht gemerkt ist, bleibt ohne Netz auf dem Gerät
+const gemerkt = { zeiten: [], tun: [], zahlen: [], ...(await s.evaluate(() => JSON.parse(localStorage.getItem('tutto.melden') || '{}'))) };
+const trainingsBeendet = await s.evaluate(() => (JSON.parse(localStorage.getItem('tutto.coach') || '{}').bilanz || {}).spiele || 0);
+check('ohne Netz: Zeitpunkte, Ereignisse und Zahlen für Tobis Übersicht bleiben auf dem Gerät liegen', gemerkt.zeiten.some((z) => z.wo === 'training') && gemerkt.zeiten.some((z) => z.wo === 'start')
+  && gemerkt.tun.filter((t) => t.was === 'training_ende').length === trainingsBeendet && gemerkt.zahlen.filter((z) => z.was === 'training').length === trainingsBeendet
+  && gemerkt.zahlen.some((z) => z.was === 'offen'), { zeiten: gemerkt.zeiten.length, tun: gemerkt.tun, zahlen: gemerkt.zahlen, trainingsBeendet });
 
 // ---- Wen die App gefragt hat
 const fremd = [...new Set(anfragen.map((u) => new URL(u).origin))].filter((o) => o !== `http://127.0.0.1:${PORT}` && o !== 'https://vjyohppohmvhhxgwouti.supabase.co');

@@ -72,8 +72,8 @@ offline funktionieren.“ Das gilt für jede Änderung und jede neue Funktion:
 
 ## Das Projekt
 Tutto ist eine PWA für Tobi und seine Familie: das Würfel- und Kartenspiel Tutto, jeder am eigenen Handy
-(Online-Tisch über Supabase, zwei bis sechs Plätze, freie Plätze spielen Bots), dazu ein Training gegen den Bot
-mit einem Coach, der jede Entscheidung mit einem Solver bewertet. Live unter
+(Online-Tisch über Supabase, zwei bis sechs Plätze, freie Plätze spielen Bots), dazu ein Training gegen den Bot.
+Nur auf Tobis eigenen Geräten bewertet dabei ein Coach jede Entscheidung mit einem Solver. Live unter
 https://finanzdienste.github.io/Tutto/ – GitHub Pages baut von `main`. Vanilla-ES-Module ohne Build.
 Inoffizielle Umsetzung, eigene Gestaltung; das Spiel ist von Abacusspiele. Regeln, Online-Tisch, Solver und
 Aufbau stehen ausführlich in README.md: vor größeren Änderungen den passenden Abschnitt lesen.
@@ -117,12 +117,24 @@ Aufbau stehen ausführlich in README.md: vor größeren Änderungen den passende
   (begrenzt auf 1 bis 6), Karten nur über die bekannten Kennungen. `tests/test-app.mjs` prüft das grob.
 - Gestaltung „Spieltisch“ (Kommentar oben in css/tutto.css): Farben nur als Variablen, in beiden Blöcken (hell
   und dunkel). Eigene Zeichnungen für Würfel und Karten – keine Bilder, Logos oder Texte des Originalspiels.
+- Der Coach nur bei Tobi (Tobi, 30.12.2026: „Lass den Coach nur bei mir einbauen, nicht bei den anderen“;
+  README „Training und Coach“): Tobis Gerät ist eines, auf dem `apps.pass.v1` liegt (er ist in „Meine Apps“
+  angemeldet; `beiTobi()` in `js/app.js` – nur nachsehen, ob es da ist, den Wert nie lesen). Alles, was den
+  Coach zeigt oder erwähnt, hängt an `H.coach()` oder `[data-coach]`. Tests: `handy(browser, { tobi: true })`.
+- Was an Tobis Übersicht geht (`js/melden.js`, README „Was Tobi von der Nutzung sieht“): mit Namen nur nach
+  dem „Okay“ dessen, der spielt, sonst nur Zahlen ohne Namen. Ein neues Ereignis trägt nur die eigenen Daten –
+  nie Würfe, nie Namen oder Punkte der anderen, nie den Code eines Tischs – und braucht drei Stellen:
+  `EREIGNISSE` in `js/melden.js`, die Liste in `tutto_melden` (SQL) und `tunText()` im Repo Apps. Sieht Tobi
+  mehr als bisher, muss der Text der Frage in `index.html` (`#blatt-tobi`) das sagen.
 - Öffentliches Repo: keine echten Namen anderer Leute, nichts Privates, keine Schlüssel. Tests nutzen „Kim“,
   „Jo“ und „Lea“, Gastgeber ist „Tobi“. Der service_role-Schlüssel von Supabase gehört nie in die App.
 - Supabase (supabase/tutto.sql, Projekt vjyohppohmvhhxgwouti – dasselbe wie Freizeit, Boxenstopp und Meine
   Apps, also nur Dinge mit `tutto_` anfassen): Das SQL spielt Claude selbst über den Supabase-Connector als
   Migration ein, nachdem `node tests/lauf.mjs sql sitzung` grün ist. Die Datei lässt sich beliebig oft
-  ausführen; danach die Sicherheitshinweise des Projekts ansehen (get_advisors).
+  ausführen; danach die Sicherheitshinweise des Projekts ansehen (get_advisors). Hat sich nur ein Abschnitt
+  geändert, nur den einspielen: Die Datei legt die Funktionen der Tische neu an, während vielleicht jemand
+  spielt. Die Tabellen der Nutzung liest `apps_uebersicht` im Repo Apps (`tools/apps-uebersicht.sql`) – wer
+  dort eine Spalte ändert, muss beide Seiten ändern.
 - Lehnt ein Sicherheitsfilter eine Aktion ab: nicht umgehen, Tobi sagen, was blockiert ist.
 - Lange Hintergrundjobs über eine PID-Datei beenden, nie mit `pkill -f` (das trifft die eigene Shell).
 - Workflow-Dateien (.github/workflows): Manche Cloud-Sitzungen dürfen sie nicht pushen – dann ohne sie pushen
