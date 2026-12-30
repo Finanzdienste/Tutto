@@ -9,6 +9,7 @@
  *   tutto.training  das angefangene Spiel gegen Bots, tutto.coach sein Verlauf und die Bilanz
  *   tutto.app       'installiert' | 'spaeter' – ob die Startseite das Installieren noch anbietet
  *   tutto.tutorial  'fertig' | 'weg' – das Tutorial ist durchgespielt oder wurde abgewinkt
+ *   tutto.fassung   die Fassung, die zuletzt lief (liest index.html, bevor irgendetwas startet)
  *   tutto.da        1, sobald die App einmal offen war (der allererste Besuch bekommt keine Frage zu Tobi)
  *   tutto.melden    was für Tobis Übersicht gemerkt ist und ob man „Okay“ gesagt hat (js/melden.js)
  */
@@ -23,8 +24,8 @@ import { auswahlText, zahlDE } from './coach.js';
 import { ABLAUF } from './tutorial.js';
 import { melden } from './melden.js';
 
-/** Dieselbe Fassung steht als VERSION in sw.js (tests/test-app.mjs vergleicht beide). */
-export const FASSUNG = 't5';
+/** Dieselbe Fassung steht als VERSION in sw.js und ganz oben in index.html (tests/test-app.mjs vergleicht alle drei). */
+export const FASSUNG = 't6';
 
 const speicher = {
   lies(key) { try { const t = localStorage.getItem(key); return t ? JSON.parse(t) : null; } catch { return null; } },
@@ -42,6 +43,7 @@ const speicher = {
 const TOBIS_ZEICHEN = 'apps.pass.v1';
 const beiTobi = () => { try { return !!localStorage.getItem(TOBIS_ZEICHEN); } catch { return false; } };
 
+speicher.schreib('tutto.fassung', FASSUNG);
 const gemerkt = speicher.lies('tutto.ich');
 const ich = gemerkt && /^[a-z0-9]{8,40}$/.test(gemerkt.id || '') ? { id: gemerkt.id, name: saubererName(gemerkt.name) } : { id: neueKennung(), name: '' };
 speicher.schreib('tutto.ich', ich);
@@ -884,9 +886,9 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !(TE
     } catch { return; }
     location.reload();
   });
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => { /* dann ohne Offline-Betrieb */ });
-  });
+  const anmelden = () => navigator.serviceWorker.register('./sw.js').catch(() => { /* dann ohne Offline-Betrieb */ });
+  // Gleich nach einem Update startet die App erst, wenn index.html nachgesehen hat – dann kann „load“ schon vorbei sein.
+  if (document.readyState === 'complete') anmelden(); else window.addEventListener('load', anmelden);
 }
 
 // Tests geben Karten und Würfe vor: window.__TUTTO_TEST.zufall(f) ersetzt den Zufall des Geräts.

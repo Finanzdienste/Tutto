@@ -3,6 +3,29 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script>
+/* Nie zwei Fassungen gemischt (README „Ohne Netz“). Bis t5 holte der Service Worker die Seite frisch vom Netz, alles
+   andere aber aus seinem Vorrat: Beim ersten Öffnen nach einem Update lief die neue Seite mit dem alten Code. Liegt
+   noch der Vorrat einer älteren Fassung da, zeigt diese Stelle deshalb die Seite, die zu ihm gehört. Der neue Worker
+   lädt inzwischen, übernimmt, und dann lädt sich die App einmal neu. Die Fassung hier zählt mit sw.js mit. */
+var TUTTO = { fassung: 't6', los: true };
+(function (sw) {
+  var bekannt = false, html = document.documentElement;
+  try { bekannt = localStorage.getItem('tutto.fassung') === JSON.stringify(TUTTO.fassung); } catch (e) { /* dann eben nachsehen */ }
+  if (bekannt || !sw || !sw.controller || !window.caches) return;
+  html.style.visibility = 'hidden';
+  TUTTO.los = caches.keys().then(function (namen) {
+    var alt = namen.filter(function (n) { return /^tutto-t\d+$/.test(n) && Number(n.slice(7)) < Number(TUTTO.fassung.slice(1)); }).pop();
+    if (!alt) return true;
+    return caches.open(alt).then(function (c) { return c.match('./index.html'); }).then(function (r) { return r ? r.text() : ''; }).then(function (seite) {
+      if (!seite) return true;
+      sw.addEventListener('controllerchange', function () { location.reload(); });
+      document.open(); document.write(seite); document.close();
+      return false;
+    });
+  }).catch(function () { return true; }).then(function (ja) { html.style.visibility = ''; return ja; });
+})(navigator.serviceWorker);
+</script>
 <meta name="theme-color" content="#eef1f5" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#10141a" media="(prefers-color-scheme: dark)">
 <meta name="description" content="Tutto zusammen spielen: jeder am eigenen Handy, freie Plätze übernehmen Bots. Oder allein gegen Bots, auch ohne Internet. Inoffizielle Umsetzung für Familie und Freunde.">
@@ -405,6 +428,11 @@
 
 <p class="toast" id="toast" role="status" aria-live="polite" hidden></p>
 
-<script type="module" src="js/app.js"></script>
+<script>
+(function () {
+  function starte() { var s = document.createElement('script'); s.type = 'module'; s.src = 'js/app.js'; document.body.appendChild(s); }
+  if (TUTTO.los === true) starte(); else TUTTO.los.then(function (ja) { if (ja) starte(); });
+})();
+</script>
 </body>
 </html>

@@ -13,7 +13,9 @@ const html = lies('index.html'), sw = lies('sw.js'), app = lies('js/app.js'), cs
 // ---- Fassung und Vorrat
 const version = sw.match(/const VERSION = '([^']+)'/)[1];
 const fassung = app.match(/export const FASSUNG = '([^']+)'/)[1];
-gleich('VERSION in sw.js und FASSUNG in js/app.js sind gleich', version, fassung);
+gleich('VERSION in sw.js, FASSUNG in js/app.js und die Fassung oben in index.html sind gleich', [fassung, html.match(/var TUTTO = \{ fassung: '([^']+)'/)[1]], [version, version]);
+check('die Fassung heißt t und eine Zahl (index.html vergleicht sie)', /^t\d+$/.test(version), version);
+check('index.html sieht nach der Fassung, bevor irgendetwas geladen wird, und startet erst dann den Code', html.indexOf('var TUTTO') < html.indexOf('<link') && !/<script type="module" src=/.test(html) && html.includes("s.src = 'js/app.js'"));
 const shell = [...sw.match(/const SHELL = \[([\s\S]*?)\];/)[1].matchAll(/'\.\/([^']*)'/g)].map((m) => m[1]);
 for (const datei of shell) check(`im Vorrat: ${datei || './'} gibt es`, datei === '' || existsSync(new URL(datei, wurzel)));
 const module = readdirSync(new URL('js/', wurzel)).filter((d) => d.endsWith('.js')).map((d) => `js/${d}`);

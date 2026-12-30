@@ -1,22 +1,28 @@
 /*
- * Service Worker von Tutto – die App geht auch ohne Netz auf, das Training läuft dann ganz normal.
+ * Service Worker von Tutto – die App geht auch ohne Netz auf, Spiele gegen Bots laufen dann ganz normal.
  *
  * Liegt in /Tutto/ (Repo Finanzdienste/Tutto), sein Geltungsbereich ist genau dieser Ordner. Gebaut wie
  * sw.js in Finanzdienste/Apps:
  *
- *   Seitenaufrufe   erst Netz, ohne Netz der Vorrat.
- *   Alles andere    aus dem Vorrat, nur was dort fehlt vom Netz.
+ *   Die App (die Seite und alles, was sie lädt)   aus dem Vorrat, nur was dort fehlt vom Netz.
+ *   Etwas anderes im Ordner aufgerufen            erst Netz, ohne Netz die App.
  *
- * Den Vorrat füllt nur die Installation (nie ein Abruf), damit sich keine zwei Fassungen mischen. Andere Apps
- * im selben Ursprung räumen beim Update fremde Vorräte weg; deshalb heilt sich dieser selbst: Fehlt er nach
- * einem Seitenaufruf mit Netz, füllt der Worker ihn neu. Anfragen an den Server der Online-Tische (ein
- * anderer Ursprung) fasst der Worker nicht an.
+ * So geht die App sofort auf, auch bei schlechtem Netz, und Seite und Code passen immer zusammen. Bis t5 kam die
+ * Seite „erst vom Netz“: Beim ersten Öffnen nach einem Update lief dann die neue Seite mit dem alten Code (was
+ * davon noch unterwegs ist, fängt index.html oben ab). Eine neue Fassung holt der Browser von selbst, nachdem die
+ * App aufgegangen ist: Der neue Worker füllt seinen Vorrat, übernimmt, und die App lädt sich einmal neu.
  *
- * VERSION bei jeder Änderung an einer Datei aus SHELL hochzählen; dieselbe Fassung steht als FASSUNG in
- * js/app.js (tests/test-app.mjs vergleicht beide und prüft, dass in SHELL nichts fehlt).
+ * Den Vorrat füllt nur die Installation (nie ein Abruf), damit sich keine zwei Fassungen mischen – und nur, wenn
+ * Seite und Code dieselbe Fassung tragen wie dieser Worker. Andere Apps im selben Ursprung räumen beim Update
+ * fremde Vorräte weg; deshalb heilt sich dieser selbst: Fehlt er bei einem Seitenaufruf, füllt der Worker ihn neu.
+ * Anfragen an den Server der Online-Tische (ein anderer Ursprung) fasst der Worker nicht an.
+ *
+ * VERSION bei jeder Änderung an einer Datei aus SHELL hochzählen; dieselbe Fassung steht als FASSUNG in js/app.js
+ * und oben in index.html (tests/test-app.mjs vergleicht alle drei und prüft, dass in SHELL nichts fehlt; die
+ * Updates selbst spielt tests/test-update.mjs durch).
  */
 
-const VERSION = 't5';
+const VERSION = 't6';
 const CACHE = `tutto-${VERSION}`;
 
 const SHELL = [
@@ -51,14 +57,25 @@ const SHELL = [
 /* Am Zwischenspeicher des Browsers vorbei: GitHub Pages gibt zehn Minuten Haltbarkeit. */
 const frisch = (eingabe) => fetch(new Request(eingabe, { cache: 'reload' }));
 
-function fuellen() {
-  return caches.has(CACHE).then((schonDa) => caches.open(CACHE)
-    .then((cache) => Promise.all(SHELL.map((url) => frisch(url).then((res) => {
-      if (!res || !res.ok) throw new Error(`${url}: ${res ? res.status : 'keine Antwort'}`);
-      return cache.put(url, res);
-    }))))
-    // Gescheitert: den halb gefüllten Vorrat wegräumen, der alte Worker bleibt.
-    .catch((e) => (schonDa ? Promise.reject(e) : caches.delete(CACHE).then(() => { throw e; }))));
+/**
+ * Erst alles holen und ansehen, dann erst in den Vorrat legen – so gibt es nie einen halben, und keinen aus zwei
+ * Auslieferungen gemischten: Seite und Code müssen die Fassung dieses Workers tragen. Passt etwas nicht, bleibt
+ * der alte Worker mit seinem Vorrat; der Browser versucht es beim nächsten Öffnen wieder.
+ */
+async function fuellen() {
+  const antworten = await Promise.all(SHELL.map(async (url) => {
+    const res = await frisch(url);
+    if (!res || !res.ok) throw new Error(`${url}: ${res ? res.status : 'keine Antwort'}`);
+    return res;
+  }));
+  const texte = await Promise.all(['./', './index.html', './js/app.js'].map((url) => antworten[SHELL.indexOf(url)].clone().text()));
+  if (!texte.every((t) => t.includes(`'${VERSION}'`))) throw new Error('zwei Fassungen gemischt');
+  const schonDa = await caches.has(CACHE);
+  const cache = await caches.open(CACHE);
+  try { await Promise.all(antworten.map((res, i) => cache.put(SHELL[i], res))); } catch (e) {
+    if (!schonDa) await caches.delete(CACHE);
+    throw e;
+  }
 }
 
 self.addEventListener('install', (event) => {
@@ -81,23 +98,25 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (!url.pathname.startsWith(new URL('./', self.location).pathname)) return;
 
-  const imVorrat = (req) => caches.open(CACHE).then((c) => c.match(req, { ignoreSearch: true }));
+  // Nur nachsehen, nie anlegen: Ein leerer Vorrat sähe aus wie ein voller, und niemand füllte ihn mehr.
+  const imVorrat = (req) => caches.has(CACHE).then((da) => (da ? caches.open(CACHE).then((c) => c.match(req, { ignoreSearch: true })) : undefined));
   const gut = (res) => res && res.ok && !res.redirected && res.type === 'basic';
-  const zuletztGut = () => imVorrat(request).then((hit) => hit || imVorrat('./index.html'));
+  const dieSeite = () => imVorrat('./index.html');
 
   if (request.mode === 'navigate') {
-    event.respondWith(
-      frisch(request)
-        .then((res) => {
-          if (gut(res)) {
-            // Selbst heilen, falls eine andere App den Vorrat geräumt hat.
-            event.waitUntil(caches.has(CACHE).then((da) => (da ? null : fuellen())).catch(() => null));
-            return res;
-          }
-          return zuletztGut().then((hit) => hit || res);
-        })
-        .catch(() => zuletztGut().then((hit) => hit || Response.error())),
-    );
+    const ordner = new URL('./', self.location).pathname;
+    const vomNetz = () => frisch(request)
+      .then((res) => {
+        if (gut(res)) {
+          // Selbst heilen, falls eine andere App den Vorrat geräumt hat.
+          event.waitUntil(caches.has(CACHE).then((da) => (da ? null : fuellen())).catch(() => null));
+          return res;
+        }
+        return dieSeite().then((hit) => hit || res);
+      })
+      .catch(() => dieSeite().then((hit) => hit || Response.error()));
+    const istApp = url.pathname === ordner || url.pathname === `${ordner}index.html`;
+    event.respondWith(istApp ? dieSeite().then((hit) => hit || vomNetz()) : vomNetz());
     return;
   }
 
