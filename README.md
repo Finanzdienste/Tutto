@@ -448,6 +448,30 @@ Stand 30.12.2026 (Fassung t2, „Als App aufs Handy“):
 - Weiter nicht geprüft, weil es ein echtes Handy braucht: wie der Dialog von Chrome auf Android aussieht, das
   installierte Paket (Symbol, Kurzbefehl, Einladung öffnet die App), Samsung Internet und das iPhone.
 
+Stand 30.12.2026 (Fassung t3, Coach nur bei Tobi und „Was Tobi von der Nutzung sieht“):
+
+- Nur der Abschnitt „Nutzung“ als Migration `tutto_nutzung` eingespielt (die Funktionen der Tische blieben
+  unberührt, falls gerade jemand spielt). Vorher in PGlite geprobt: der Stand von t2 plus nur dieser Abschnitt
+  ergibt dasselbe wie die ganze neue Datei. Auf dem Server haben die vier neuen Funktionen dieselben Prüfsummen
+  wie in der Datei, die sieben alten sind unverändert; ausführen darf nur `anon` die drei neuen Aufrufe, an die
+  fünf Tabellen kommt keine Rolle, der Trigger lässt sich von außen nicht aufrufen.
+- Die Sicherheitshinweise von Supabase nennen Tutto weiter nur an den zwei gewollten Stellen: „RLS Enabled No
+  Policy“ (jetzt sieben Tabellen) und „Public Can Execute SECURITY DEFINER Function“ (jetzt sechs Funktionen).
+- An der Live-Adresse wie ein echtes Gerät (360 × 740, kein Testschalter, `navigator.webdriver` aus), zwei
+  eigene Browserprofile. **Fremdes Gerät:** Fassung t3, Vorrat `tutto-t3` mit 25 Dateien; die App fragt von
+  selbst, zwei gleich große Knöpfe; vor einer Antwort geht nur eine Zählung „offen“ hinaus (Nummer, Tag, Art –
+  sonst nichts); nach „Lieber nicht“ nichts mit Namen, Startseite und Training ohne Coach; nach „Okay“ kommen
+  Name, Fassung und Zeitpunkte für Startseite und Training an; beim nächsten Öffnen keine zweite Frage; „Lieber
+  nicht“ löscht – in der Datenbank nachgesehen: Das Gerät war da und danach weg. **Tobis Gerät** (Zeichen im
+  Speicher): keine Frage, Coach-Kasten und Gewinnchance im Training, meldet mit Namen. 40 Punkte geprüft,
+  jeder Aufruf angenommen, kein Fehler in der Seite, gefragt wurden nur github.io und der Server der Tische.
+- Ein Probetisch auf dem echten Server von „Lobby“ über „Spiel“ auf „Ende“ (und noch einmal „Ende“): alle
+  Züge angenommen, gezählt wurde genau eine Partie.
+- Danach aufgeräumt: beide Probegeräte über `tutto_vergessen`, ihre zwei Zählungen, die gezählte Partie und
+  der Probetisch – die Tabellen der Nutzung waren wieder leer.
+- Nicht geprüft: ein echtes Handy, und die Karte in „Meine Apps“ mit echten Daten – dafür braucht es Tobis
+  Passwort (dort geprüft: die ausgelieferte Seite mit erfundenen Zahlen, siehe README im Repo Apps).
+
 ## Gestaltung
 
 „Spieltisch“ (Kommentar oben in `css/tutto.css`): oben der Stand aller am Tisch, in der Mitte Karte und Würfel
