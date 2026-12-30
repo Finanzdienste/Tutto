@@ -112,6 +112,8 @@ check('kein Coach am Online-Tisch', !(await T.locator('#coach').isVisible()));
 await spieleBis('ein Mensch ist dran', [], async () => ['Du', 'Tobi', 'Kim', 'Jo'].includes(await dran(T)) && await T.evaluate(() => document.getElementById('k-rechts').dataset.aktion === 'ziehen' || /ist dran/.test(document.getElementById('warte-text').textContent)));
 const werDran = await dran(T);
 const amZug = { Du: T, Kim: K, Jo: J }[werDran];
+// Tobis Handy weiß es schon; das Handy dessen, der dran ist, sieht vielleicht erst gleich nach.
+await bis('der Knopf ist da', async () => await amZug.locator('#k-rechts').isVisible() && (await amZug.locator('#k-rechts').getAttribute('data-aktion')) === 'ziehen');
 check('wer dran ist, hat den Knopf „Karte ziehen“, die anderen warten', (await text(amZug, '#k-rechts')).startsWith('Karte ziehen') && [T, K, J].filter((x) => x !== amZug).length === 2
   && (await Promise.all([T, K, J].filter((x) => x !== amZug).map((x) => x.locator('#k-rechts').isVisible()))).every((v) => !v));
 await amZug.click('#k-rechts');

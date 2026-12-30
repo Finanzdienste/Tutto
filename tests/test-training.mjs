@@ -139,9 +139,13 @@ await s.click('#blatt-ende [data-zu]');
 check('nach dem Schließen: Ergebnis steht da und lässt sich wieder öffnen', /Du gewinnst/.test(await text(s, '#warte')) && await s.locator('#warte-knopf').isVisible());
 await s.click('#menue-knopf');
 check('Bilanz: ein Spiel und ein Sieg mehr', (await text(s, '#bil-spiele')) === '5' && (await text(s, '#bil-siege')) === '2');
+// Karte und Wurf des neuen Spiels stehen fest – sonst könnte ein Feuerwerk von selbst Punkte bringen, bevor
+// der Test hinsieht. Diesmal fängst du an (der Bot hatte das vorige Spiel begonnen).
+await gibVor(s, [K('200'), ...W(1, 2, 2, 3, 3, 4)]);
 await s.click('#neu-knopf');
-await s.waitForFunction(() => document.querySelector('#tafel .spieler .punkte').textContent === '0' && document.getElementById('schleier').hidden);
-check('Neues Spiel: Runde 1, Verlauf leer', (await text(s, '#verlauf-knopf')) === 'Verlauf' && /Runde 1/.test(await text(s, '#ansage')));
+await dranBin(s);
+check('Neues Spiel: 0 zu 0 in Runde 1, du fängst an, Verlauf leer', (await text(s, '#verlauf-knopf')) === 'Verlauf' && /Runde 1/.test(await text(s, '#ansage')) && !(await s.locator('#schleier').isVisible())
+  && (await text(s, '#tafel .spieler:first-child .punkte')) === '0' && (await text(s, '#tafel .spieler:last-child .punkte')) === '0' && /200/.test(await text(s, '#karte')));
 
 // ---------- Zwei ganze Partien über die Knöpfe ----------
 await gibVor(s, []);
