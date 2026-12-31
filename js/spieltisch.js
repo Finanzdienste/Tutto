@@ -56,7 +56,7 @@ const tutorial = () => !!S && S.art === 'tutorial';
 
 // ---------- Zeiten ----------
 
-const DAUER = { zug: 650, karte: 950, stop: 1100, rollen: 520, wurf: 520, niete: 1000, wahl: 1000, tutto: 1300, aus: 1500 };
+const DAUER = { zug: 650, karte: 950, stop: 1100, rollen: 520, wurf: 520, niete: 1000, wahl: 1000, erklaert: 3000, tutto: 1300, aus: 1500 };
 /** Auf Bots wartet man ungern: Je mehr am Tisch sitzen (einer, zwei, drei …), desto zügiger würfeln sie. */
 const BOT_EILE = [1, 0.9, 0.7, 0.55, 0.45, 0.4];
 
@@ -145,6 +145,14 @@ function wahlText(b) {
   else dann = v(i, 'gewinnst', 'gewinnt');
   return `${N(i)} ${v(i, 'legst', 'legt')} ${was} zur Seite und ${dann}.`;
 }
+
+/**
+ * Der Bot auf Schwer legt bei der Straße oft nur eine von mehreren neuen Zahlen zur Seite (js/bot.js). Ohne Erklärung
+ * sieht das wie ein Fehler aus: Beim ersten Mal steht sie da, und das Bild bleibt lange genug zum Lesen stehen.
+ */
+let strasseErklaert = false;
+const nurEine = (b) => b.karte === 'strasse' && b.aktion === 'weiter' && istAutomatisch(P(b.platz)) && new Set(b.wurf.filter((a) => !b.liegt.includes(a))).size > b.pos.length;
+const nurEineText = (b) => `${N(b.platz)} legt nur ${reiheText(b.pos.map((p) => `die ${b.wurf[p]}`))} raus: Mit ${b.wuerfel - b.pos.length} Würfeln kommt eher die nächste fehlende Zahl.`;
 
 function tuttoText(b) {
   const id = b.karte;
@@ -281,6 +289,7 @@ function darfWaehlen() {
 function auswahlHinweis() {
   const sp = S.stand.spiel, z = sp.zug;
   const wahl = pruefeWahl(sp, auswahl);
+  if (z.karte === 'feuerwerk') return wahl && z.wuerfel - wahl.k === 0 ? 'Tutto! Danach geht es mit allen sechs weiter.' : 'Alles Gültige kommt zur Seite. Es geht weiter, bis eine Niete kommt.';
   if (wahl && z.wuerfel - wahl.k === 0) {
     if (istBonus(z.karte)) return `Tutto! Dazu kommen ${z.karte} Bonuspunkte.`;
     if (z.karte === 'x2') return 'Tutto! Deine Punkte im Zug werden verdoppelt.';
@@ -353,7 +362,7 @@ function renderWuerfel() {
   feld.setAttribute('aria-label', b.ende ? 'Würfel' : (binIch(b.platz) ? 'Dein Wurf' : `Wurf von ${N(b.platz)}`));
   if (fokus !== undefined) { const el = feld.querySelector(`[data-pos="${fokus}"]:not(:disabled)`); if (el) el.focus(); }
   $('wurf-hinweis').textContent = darf ? auswahlHinweis() : sicht.zeile;
-  $('alle-knopf').hidden = !darf || tutorial();
+  $('alle-knopf').hidden = !darf || tutorial() || b.karte === 'feuerwerk';
 }
 
 /** Ein kurzer Stempel über den Würfeln: „Tutto!“ oder „Niete“. Liegt nur darüber, fängt keinen Tipp ab. */
@@ -407,6 +416,7 @@ function warteZeile() {
   if (S.art === 'online' && !S.istDa(p.id)) {
     return { art: '', text: `${N(i)} ist gerade nicht da`, klein: 'Die App ist dort zu oder ohne Netz.', knopf: S.lage.platz >= 0 ? 'Bot würfeln lassen' : '', was: 'vertreten' };
   }
+  if (sp.zug && sp.zug.phase === 'wahl' && sp.zug.karte === 'feuerwerk') return { art: '', text: `${N(i)} hat ein Feuerwerk`, klein: 'Es wird gewürfelt, bis eine Niete kommt.' };
   return { art: '', text: sp.zug && sp.zug.phase === 'wahl' ? `${N(i)} überlegt` : `${N(i)} ist dran`, klein: sp.zug && sp.zug.phase === 'wahl' ? '' : 'Gleich wird die Karte gezogen.' };
 }
 
@@ -532,12 +542,15 @@ async function zeigeBild(b, eigen, g) {
       await warte(b.niete ? 'niete' : (meins ? '' : 'wurf'), g, meins);
       break;
     }
-    case 'wahl':
-      if (eigen && meins && b.aktion !== 'pflicht') break;      // Meine eigene Wahl kenne ich.
-      setze(b, { markiert: b.pos, zeile: wahlText(b), band: null });
+    case 'wahl': {
+      if (eigen && meins) break;                                // Meine eigene Wahl kenne ich.
+      const erklaere = !strasseErklaert && nurEine(b);
+      if (erklaere) strasseErklaert = true;
+      setze(b, { markiert: b.pos, zeile: erklaere ? nurEineText(b) : wahlText(b), band: null });
       zeichne();
-      await warte('wahl', g, meins);
+      await warte(erklaere ? 'erklaert' : 'wahl', g, meins);
       break;
+    }
     case 'tutto':
       setze(b, { zeile: tuttoText(b), band: null, pop: true });
       stempel('Tutto!', 'gut');
@@ -580,6 +593,8 @@ function ruhe() {
   const st = S.stand, sp = st.spiel;
   inRuhe = true;
   setze(bildVon(sp, 'ruhe'), { band: null, zeile: '' });
+  // Mein Feuerwerk: Alles Gültige ist schon ausgewählt, ich muss nur würfeln.
+  if (st.phase === 'spiel' && S.lage.amZug && sp.zug.phase === 'wahl' && sp.zug.karte === 'feuerwerk') auswahl = allesGueltige(sp);
   if (mitCoach() && coach.chance === null && !sp.ende) rechneChance(sicht.b);
   if (tutorial()) pruefeTutorial();
   zeichne();
@@ -623,6 +638,7 @@ function tippe(pos) {
   // Im Tutorial geht nur, was der Schritt sagt.
   if (tutorial() && !(schritt().tippe || []).includes(pos)) { wackle(pos); return; }
   const z = S.stand.spiel.zug, a = z.wurf[pos];
+  if (z.karte === 'feuerwerk') { wackle(pos); return; }       // da gibt es nichts zu wählen
   if (z.karte === 'strasse') {
     if (z.liegt.includes(a)) { wackle(pos); return; }
     if (auswahl.includes(pos)) auswahl = auswahl.filter((p) => p !== pos);
@@ -663,7 +679,7 @@ function entscheideMensch(aktion) {
   if (!wahl || !erlaubteAktionen(z.karte, z.wuerfel - wahl.k, z.klee).includes(aktion)) return;
   if (tutorial()) { if (!tutorPasst(aktion)) return; tut.i++; }
   const positionen = auswahl.slice();
-  if (mitCoach()) bewerteEntscheidung(sp, wahl, aktion, positionen);
+  if (mitCoach() && z.karte !== 'feuerwerk') bewerteEntscheidung(sp, wahl, aktion, positionen);
   // Sofort zeigen, was passiert: die Würfel liegen zur Seite, und beim Weiterwürfeln rollt der Rest schon.
   const rest = z.wuerfel - wahl.k;
   sicht.b = { ...sicht.b, seite: z.seite.concat(positionen.map((p) => z.wurf[p])), wurf: z.wurf.filter((x, i) => !positionen.includes(i)) };
@@ -1080,12 +1096,13 @@ export const tisch = {
 // ---------- Verdrahten ----------
 
 // Wie groß die Würfel liegen, hängt davon ab, wie viel Platz der Filz gerade hat: Zwei Reihen brauchen 148 Pixel
-// Höhe (4 rem je Würfel), 184 (4,75 rem) oder auf großen Handys 236 (5,75 rem, dann auch 336 in der Breite). Der
-// Rahmen selbst richtet sich nie nach den Würfeln (contain: size).
+// Höhe (4 rem je Würfel), 184 (4,75 rem, dann auch 268 in der Breite) oder auf großen Handys 236 (5,75 rem und 336 in
+// der Breite). Der Rahmen selbst richtet sich nie nach den Würfeln (contain: size). Bis t8 fehlte die Breite bei 4,75 rem:
+// Auf 320 Pixeln lagen die Würfel in drei Reihen und verdeckten den Satz darunter.
 if (globalThis.ResizeObserver) {
   new globalThis.ResizeObserver(([e]) => {
     const { width: w, height: h } = e.contentRect;
-    $('wurf').dataset.gross = h >= 236 && w >= 336 ? '3' : (h >= 184 ? '2' : (h >= 148 ? '1' : '0'));
+    $('wurf').dataset.gross = h >= 236 && w >= 336 ? '3' : (h >= 184 && w >= 268 ? '2' : (h >= 148 && w >= 220 ? '1' : '0'));
   }).observe($('wurf').parentElement);
 }
 

@@ -25,7 +25,7 @@ import { ABLAUF } from './tutorial.js';
 import { melden } from './melden.js';
 
 /** Dieselbe Fassung steht als VERSION in sw.js und ganz oben in index.html (tests/test-app.mjs vergleicht alle drei). */
-export const FASSUNG = 't8';
+export const FASSUNG = 't9';
 
 const speicher = {
   lies(key) { try { const t = localStorage.getItem(key); return t ? JSON.parse(t) : null; } catch { return null; } },

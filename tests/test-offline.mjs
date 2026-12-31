@@ -8,7 +8,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { check, gleich, fertig } from './pruefen.mjs';
-import { starteBrowser, handy, text, imTraining, gegenBots } from './browser.mjs';
+import { starteBrowser, handy, text, imTraining, gegenBots, hatFeuerwerk } from './browser.mjs';
 import { starte } from './server.mjs';
 import { SCHRITTE } from '../js/tutorial.js';
 
@@ -78,7 +78,7 @@ const spieleZuege = async (n) => {
   let getan = 0;
   for (let i = 0; i < 3000 && getan < n; i++) {
     if (await s.locator('#blatt-ende').isVisible()) break;
-    if (await s.locator('#alle-knopf').isVisible()) { await s.click('#alle-knopf'); await s.click('#k-rechts'); getan++; } else await s.waitForTimeout(5);
+    if (await s.locator('#alle-knopf').isVisible()) { await s.click('#alle-knopf'); await s.click('#k-rechts'); getan++; } else if (await hatFeuerwerk(s)) await s.click('#k-rechts'); else await s.waitForTimeout(5);
   }
   return getan >= n || await s.locator('#blatt-ende').isVisible();
 };
@@ -96,7 +96,7 @@ await gegenBots(s, { stufe: 'schwer', bots: 1 });
 let entscheidungen = 0;
 for (let i = 0; i < 3000 && entscheidungen < 12; i++) {
   if (await s.locator('#blatt-ende').isVisible()) break;
-  if (await s.locator('#alle-knopf').isVisible()) { await s.click('#alle-knopf'); await s.click('#k-rechts'); entscheidungen++; } else await s.waitForTimeout(5);
+  if (await s.locator('#alle-knopf').isVisible()) { await s.click('#alle-knopf'); await s.click('#k-rechts'); entscheidungen++; } else if (await hatFeuerwerk(s)) await s.click('#k-rechts'); else await s.waitForTimeout(5);
 }
 check('ohne Netz: gegen einen Bot auf Schwer', entscheidungen >= 12 || await s.locator('#blatt-ende').isVisible(), entscheidungen);
 check('der Coach urteilt ohne Netz', (await text(s, '#urteil-titel')) !== 'Coach');

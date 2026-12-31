@@ -6,6 +6,7 @@
 import { check, gleich, fertig, fester } from './pruefen.mjs';
 import { neuerTisch, trainingsTisch, tu, lage, stufeVon, Regelfehler, BOT_STUFEN, BOT_NAMEN, STUFEN_NAME, STUFE_NEU, FORMAT } from '../js/tisch.js';
 import { setzeZufall, MAX_PLAETZE } from '../js/spiel.js';
+import { neuerBot } from '../js/bot.js';
 
 const TOBI = { id: 'ptobi00000000000', name: 'Tobi' }, KIM = { id: 'pkim000000000000', name: 'Kim' };
 /** Ein Bot, der nur mitschreibt, mit welcher Stufe er würfeln soll, und dann eine Stop-Karte zieht. */
@@ -56,6 +57,21 @@ macht(dran(alt, 2), { art: 'botzug' }, TOBI, bot);
 gleich('ein Bot ohne Stufe spielt wie bisher: schwer', bot.stufen, ['schwer']);
 gleich('… auch bei Unsinn im Feld', ['', 'unbesiegbar', 7, null, 'constructor'].map((stufe) => stufeVon({ art: 'bot', stufe })), Array(5).fill('schwer'));
 gleich('das Format ist dasselbe geblieben – ältere Apps können mit am Tisch sitzen', FORMAT, 1);
+
+// ---------- Feuerwerk: Menschen würfeln selbst, Bots in einem Rutsch (t9) ----------
+{
+  const wuerfe = () => [[1, 2, 2, 3, 3, 4], [5, 2, 3, 4, 6], [2, 3, 4, 6]];
+  const ziehen = (stand, wer, art = 'karte', mehr = {}) => { const v = mehr.v || { karten: ['feuerwerk'], wuerfe: wuerfe() }; return { ...tu(stand, { art, ...mehr.a }, { ich: wer.id, bot: neuerBot(), vorgabe: v }), v }; };
+  const eins = ziehen(dran(partie, 1), KIM);
+  check('Kim zieht ein Feuerwerk: Der Tisch wartet auf ihren Tipp', eins.stand.spiel.zug.karte === 'feuerwerk' && eins.stand.spiel.zug.phase === 'wahl' && lage(eins.stand, KIM.id).amZug && !lage(eins.stand, TOBI.id).amZug);
+  const zwei = ziehen(eins.stand, KIM, 'wahl', { v: eins.v, a: { positionen: [0], aktion: 'weiter' } });
+  check('… sie würfelt weiter: 100 Punkte, der nächste Wurf liegt da', zwei.stand.spiel.zug.punkte === 100 && zwei.stand.spiel.zug.wurf.length === 5 && zwei.bilder.map((b) => b.art).join(' ') === 'wahl wurf');
+  check('aufhören darf sie nicht', /geht bei dieser Karte/.test((() => { try { ziehen(zwei.stand, KIM, 'wahl', { v: zwei.v, a: { positionen: [0], aktion: 'stopp' } }); return ''; } catch (e) { return e.message; } })()));
+  const weg = ziehen(tu(zwei.stand, { art: 'vertreten', platz: 1 }, { ich: TOBI.id, bot: neuerBot() }).stand, TOBI, 'botzug', { v: zwei.v });
+  check('ist sie weg, würfelt der Bot ihr Feuerwerk zu Ende: 150 Punkte, der Nächste ist dran', weg.stand.spiel.stand[1] === 150 && weg.stand.spiel.dran === 2, weg.stand.spiel.stand);
+  const vomBot = ziehen(dran(partie, 2), TOBI, 'botzug');
+  check('das Feuerwerk eines Bots läuft weiter von selbst durch', vomBot.stand.spiel.stand[2] === 150 && vomBot.stand.spiel.dran === 0);
+}
 
 // ---------- Allein: ein bis drei Bots ----------
 for (const [n, namen] of [[1, ['Du', 'Bot']], [2, ['Du', ...BOT_NAMEN.slice(0, 2)]], [3, ['Du', ...BOT_NAMEN.slice(0, 3)]]]) {

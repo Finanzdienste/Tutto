@@ -5,7 +5,7 @@
  * regelgerecht spielen und am Ziel richtig rechnen. Wie stark genau, misst werkzeug/stufen.mjs.
  */
 import { check, gleich, fertig, fester } from './pruefen.mjs';
-import { spielRechnung } from '../js/logik.js';
+import { spielRechnung, STRASSE_CHANCE } from '../js/logik.js';
 import { mehrRechnung, neuerBot, nutzenRechnung, ZOCKEN } from '../js/bot.js';
 import { neuesSpiel, zieheKarte, entscheide, setzeZufall, zufallsZahl, rechenLage, pruefeWahl, erlaubteAktionen } from '../js/spiel.js';
 
@@ -150,6 +150,33 @@ import { neuesSpiel, zieheKarte, entscheide, setzeZufall, zufallsZahl, rechenLag
   gleich('reicht Aufhören zum Sieg, hört jede Stufe auf', STUFEN.map((x) => tut(x, lage([5000, 3000], '200', [[1, 1, 1, 2, 3, 4]], { starter: 1 }))), ['stopp', 'stopp', 'stopp']);
   // Letzter Zug, 1.000 reichen nicht: Aufhören hieße verlieren.
   gleich('letzter Zug und es reicht nicht: Keine Stufe gibt auf', STUFEN.map((x) => tut(x, lage([3000, 6200], '200', [[1, 1, 1, 2, 3, 4]], { ziel: 1, starter: 1 }))), ['weiter', 'weiter', 'weiter']);
+
+  // Die Straße (aus der Familie, 31.12.2026: „bei Straße nehmen die Bots immer nur einen raus“).
+  const raus = (stufe, s) => { const w = bot.wahl(s, stufe); return [w.positionen.map((p) => s.zug.wurf[p]).sort().join(''), w.aktion]; };
+  gleich('Straße, vier neue Zahlen im ersten Wurf: Leicht und Mittel legen alle raus', STUFEN.slice(0, 2).map((x) => raus(x, lage([0, 0], 'strasse', [[3, 1, 2, 3, 4, 4]]))), [['1234', 'weiter'], ['1234', 'weiter']]);
+  gleich('… Schwer legt eine raus und würfelt mit fünf weiter', [raus('schwer', lage([0, 0], 'strasse', [[3, 1, 2, 3, 4, 4]]))].map(([z, a]) => [z.length, a])[0], [1, 'weiter']);
+  gleich('… auch im letzten Zug', STUFEN.slice(0, 2).map((x) => raus(x, lage([3000, 6200], 'strasse', [[3, 1, 2, 3, 4, 4]], { ziel: 1, starter: 1 }))[0]), ['1234', '1234']);
+  gleich('… und alle sechs auf einmal sind für jede Stufe die fertige Straße', STUFEN.map((x) => raus(x, lage([0, 0], 'strasse', [[6, 5, 4, 3, 2, 1]]))[0]), ['123456', '123456', '123456']);
+  // Was die Regeln in der App dazu sagen („in 20 von 100 Fällen, mit ‚immer alle raus‘ in 16“) und die Tabelle im README
+  // („Feuerwerk und Straße“), nachgerechnet: m Zahlen fehlen, m Würfel rollen, raus(m, neue) davon kommen zur Seite.
+  const klappt = (zurSeite) => {
+    const w = [1];
+    for (let m = 1; m <= 6; m++) {
+      let summe = 0;
+      for (let x = 0; x < 6 ** m; x++) { let y = x; const neu = new Set(); for (let i = 0; i < m; i++) { if (y % 6 < m) neu.add(y % 6); y = Math.floor(y / 6); } if (neu.size) summe += w[m - zurSeite(m, neu.size)]; }
+      w.push(summe / 6 ** m);
+    }
+    return w[6];
+  };
+  const quoten = [STRASSE_CHANCE[6], klappt((m, neue) => (neue === m ? m : 1)), klappt((m, neue) => neue)].map((x) => (100 * x).toFixed(2));
+  gleich('Straße schaffen: mit der besten Wahl, „immer nur eine raus“, „immer alle raus“', quoten, ['19.69', '18.52', '16.28']);
+  // Ein Mensch verschwindet mitten in seinem Feuerwerk: Der Bot würfelt es zu Ende.
+  {
+    const s = neuesSpiel(2, 0, false), v = { karten: ['feuerwerk'], wuerfe: [[1, 2, 2, 3, 3, 4], [5, 2, 3, 4, 6], [2, 3, 4, 6]] };
+    zieheKarte(s, [], v, true);
+    const w = bot.wahl(s, 'schwer');
+    check('Feuerwerk mitten im Zug übernommen: Der Bot spielt es bis zur Niete durch', w.aktion === 'weiter' && entscheide(s, w.positionen, w.aktion, [], v).ok && s.stand[0] === 150 && s.dran === 1, s.stand);
+  }
 
   // Nur Erlaubtes, mitten im Zug und mit jeder Karte.
   setzeZufall(fester(77));

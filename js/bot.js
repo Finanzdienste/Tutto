@@ -22,11 +22,16 @@
  *   Leicht  g = 3     gewinnt gegen Schwer etwa jede vierte
  * Am Ziel rechnen alle richtig: im letzten Zug und sobald Aufhören 6.000 Punkte brächte, entscheidet auch
  * Leicht nach der Gewinnchance – niemand würfelt weiter, wenn er gerade gewonnen hat.
+ *
+ * Bei der Straße legen Leicht und Mittel alle neuen Zahlen zur Seite, so wie es fast jeder am Tisch tut (seit t9).
+ * Die Rechnung sagt etwas anderes: Einer reicht, und mit mehr Würfeln trifft man eher die nächste fehlende Zahl – so
+ * klappt die Straße in 19,7 % der Fälle, mit „immer alle“ in 16,3 %. Schwer spielt sie weiter so. Bis t8 taten es alle
+ * drei, und am Tisch sah das wie ein Fehler aus (README „Feuerwerk und Straße“).
  */
 import { SCHLUSS } from './daten.js';
 import { ZIEL, EXTRA, STUFEN, SCHLUSS_MAX, I_MAX, zugRechnung, gewinnchance } from './logik.js';
 import { lageAus, botWahl, moeglichkeiten, besteMoeglichkeit, positionenDer } from './coach.js';
-import { folgende, istLetzterZug, zieheKarte, entscheide, ZIEL_PUNKTE } from './spiel.js';
+import { folgende, istLetzterZug, zieheKarte, entscheide, allesGueltige, ZIEL_PUNKTE } from './spiel.js';
 
 /** Wie gern eine Stufe zockt (siehe oben). Schwer steht nicht darin: Es rechnet mit der Gewinnchance. */
 export const ZOCKEN = { leicht: 3, mittel: 1.8 };
@@ -115,8 +120,14 @@ export function neuerBot() {
   };
   /** Was der Bot der Stufe stufe ('leicht' | 'mittel' | alles andere: schwer) in der Lage s tut. */
   const wahl = (s, stufe) => {
+    // Ein Mensch ist mitten in seinem Feuerwerk verschwunden: Alles Gültige muss zur Seite, zu wählen gibt es nichts.
+    if (s.zug.karte === 'feuerwerk') return { positionen: allesGueltige(s), aktion: 'weiter' };
     const lage = lageAus(s);
     const g = ZOCKEN[stufe];
+    if (g && lage.karte === 'strasse') {
+      const alle = allesGueltige(s);
+      if (alle.length < lage.wurf.length) return { positionen: alle, aktion: 'weiter' };
+    }
     if (g && !istLetzterZug(s)) {
       const liste = moeglichkeiten(lage, nutzenRechnung(g));
       const amZiel = liste.some((o) => o.aktion === 'stopp' && s.stand[s.dran] + o.stand >= ZIEL_PUNKTE);

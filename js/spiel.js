@@ -88,6 +88,7 @@ export function rechenLage(s) {
 
 /** Welche Aktionen nach einer Auswahl erlaubt sind. rest = Würfel, die danach noch im Becher wären. */
 export function erlaubteAktionen(karte, rest, klee) {
+  if (karte === 'feuerwerk') return ['weiter'];
   if (karte === 'kleeblatt') return rest > 0 || klee === 0 ? ['weiter'] : ['sieg'];
   if (karte === 'plusminus' || karte === 'strasse') return rest > 0 ? ['weiter'] : ['stopp', 'karte'];
   return rest > 0 ? ['stopp', 'weiter'] : ['stopp', 'karte'];
@@ -111,6 +112,8 @@ export function pruefeWahl(s, positionen) {
     }
     return { k: zahlen.length, pts: 0, zahlen };
   }
+  // Beim Feuerwerk muss alles Gültige zur Seite – weniger geht nicht.
+  if (z.karte === 'feuerwerk' && positionen.length !== allesGueltige(s).length) return null;
   return pruefeAuswahl(z.wurf, positionen);
 }
 
@@ -231,8 +234,10 @@ function schliesseZug(s) {
  * Alles, was ohne Entscheidung weitergeht: neue Karte nach einem Tutto, würfeln, Feuerwerk, Zugende.
  * Hält an, sobald jemand entscheiden muss (phase „wahl“), ein neuer Zug beginnt oder das Spiel vorbei ist.
  * vorgabe (nur Tests): {karten: […], wuerfe: […]} werden der Reihe nach statt des Zufalls genommen.
+ * selbst: Es würfelt ein Mensch. Dann hält auch das Feuerwerk nach jedem Wurf an (phase „wahl“, erlaubt ist nur
+ * alles Gültige und „weiter“) – zu entscheiden gibt es nichts, aber würfeln will man selbst. Bei einem Bot läuft es durch.
  */
-function laufe(s, bilder, vorgabe) {
+function laufe(s, bilder, vorgabe, selbst) {
   const v = vorgabe || {};
   for (let schritte = 0; schritte < 2000; schritte++) {
     const z = s.zug;
@@ -245,6 +250,7 @@ function laufe(s, bilder, vorgabe) {
       const niete = wirf(s, v.wuerfe && v.wuerfe.shift());
       bilder.push(bildVon(s, 'wurf', niete ? { niete: true } : undefined));
     } else if (z.phase === 'pflicht') {
+      if (selbst) { z.phase = 'wahl'; return; }
       feuerwerkSchritt(s, bilder);
     } else if (z.phase === 'ende') {
       const r = z.ergebnis;
@@ -260,29 +266,35 @@ function laufe(s, bilder, vorgabe) {
 /** Das erste Bild eines Spiels: Der Starter ist dran, noch liegt keine Karte. */
 export const startBild = (s) => bildVon(s, 'zug');
 
-/** Zugbeginn: Karte aufdecken und würfeln. Ergebnis {ok} oder {ok: false, grund}. */
-export function zieheKarte(s, bilder, vorgabe) {
+/** Zugbeginn: Karte aufdecken und würfeln. selbst: ein Mensch (siehe laufe). Ergebnis {ok} oder {ok: false, grund}. */
+export function zieheKarte(s, bilder, vorgabe, selbst = false) {
   const z = s.zug;
   if (s.ende || !z || z.phase !== 'karte' || z.karten !== 0) return { ok: false, grund: 'Gerade ist keine Karte zu ziehen.' };
   const v = vorgabe || {};
   deckeAuf(s, v.karten && v.karten.shift());
   bilder.push(bildVon(s, 'karte'));
-  laufe(s, bilder, v);
+  laufe(s, bilder, v, selbst);
   return { ok: true };
 }
 
 /**
  * Würfel zur Seite legen und sagen, wie es weitergeht.
  * aktion: „weiter“ (würfeln), „stopp“ (aufschreiben), „karte“ (nach einem Tutto eine neue Karte),
- * „sieg“ (Kleeblatt geschafft). Ergebnis {ok, tutto, abzuege} oder {ok: false, grund}.
+ * „sieg“ (Kleeblatt geschafft). selbst: ein Mensch (siehe laufe).
+ * Ergebnis {ok, tutto, abzuege} oder {ok: false, grund}.
  */
-export function entscheide(s, positionen, aktion, bilder, vorgabe) {
+export function entscheide(s, positionen, aktion, bilder, vorgabe, selbst = false) {
   const z = s.zug, ich = s.dran;
   if (s.ende || !z || z.phase !== 'wahl') return { ok: false, grund: 'Gerade ist nichts zu entscheiden.' };
   const wahl = pruefeWahl(s, positionen);
   if (!wahl) return { ok: false, grund: 'Diese Würfel darfst du so nicht zur Seite legen.' };
   const rest = z.wuerfel - wahl.k;
   if (!erlaubteAktionen(z.karte, rest, z.klee).includes(aktion)) return { ok: false, grund: 'Das geht bei dieser Karte jetzt nicht.' };
+  if (z.karte === 'feuerwerk') {
+    feuerwerkSchritt(s, bilder);
+    laufe(s, bilder, vorgabe, selbst);
+    return { ok: true, tutto: rest === 0, abzuege: [] };
+  }
 
   bilder.push(bildVon(s, 'wahl', { pos: positionen.slice(), aktion }));
   for (const p of positionen) z.seite.push(z.wurf[p]);
@@ -327,6 +339,6 @@ export function entscheide(s, positionen, aktion, bilder, vorgabe) {
     z.ergebnis = { art: 'kleeblatt', gebucht: 0, verloren: 0 };
     z.phase = 'ende';
   }
-  laufe(s, bilder, vorgabe);
+  laufe(s, bilder, vorgabe, selbst);
   return { ok: true, tutto: rest === 0, abzuege };
 }

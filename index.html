@@ -8,7 +8,7 @@
    andere aber aus seinem Vorrat: Beim ersten Öffnen nach einem Update lief die neue Seite mit dem alten Code. Liegt
    noch der Vorrat einer älteren Fassung da, zeigt diese Stelle deshalb die Seite, die zu ihm gehört. Der neue Worker
    lädt inzwischen, übernimmt, und dann lädt sich die App einmal neu. Die Fassung hier zählt mit sw.js mit. */
-var TUTTO = { fassung: 't8', los: true, laeuft: false };
+var TUTTO = { fassung: 't9', los: true, laeuft: false };
 (function (sw) {
   if (!sw || !sw.controller || !window.caches) return;
   var html = document.documentElement, bekannt = false, getauscht = false, zuSpaet = false;
@@ -327,14 +327,15 @@ var TUTTO = { fassung: 't8', los: true, laeuft: false };
       <li><span class="karte klein" data-art="bonus" aria-hidden="true"><span class="k-gross">300</span></span><p><b>Bonus</b>200 bis 600 Punkte dazu, aber nur bei einem Tutto.</p></li>
       <li><span class="karte klein" data-art="x2" aria-hidden="true"><span class="k-gross">×2</span></span><p><b>×2</b>Ein Tutto verdoppelt alle Punkte dieses Zugs.</p></li>
       <li><span class="karte klein" data-art="stop" aria-hidden="true"><span class="k-gross">STOP</span></span><p><b>Stop</b>Der Zug ist sofort vorbei, die Punkte dieses Zugs verfallen.</p></li>
-      <li><span class="karte klein" data-art="feuerwerk" aria-hidden="true"><svg class="k-bild"><use href="#b-feuerwerk"/></svg></span><p><b>Feuerwerk</b>Es wird gewürfelt, bis eine Niete kommt, und immer alles Gültige zur Seite gelegt. Die Punkte bleiben dir.</p></li>
+      <li><span class="karte klein" data-art="feuerwerk" aria-hidden="true"><svg class="k-bild"><use href="#b-feuerwerk"/></svg></span><p><b>Feuerwerk</b>Du würfelst, bis eine Niete kommt. Alles Gültige muss dabei zur Seite, zu wählen gibt es nichts. Die Punkte bleiben dir.</p></li>
       <li><span class="karte klein" data-art="plusminus" aria-hidden="true"><span class="k-gross">±</span></span><p><b>Plus/Minus</b>Aufhören ist verboten. Ein Tutto bringt genau 1.000 Punkte, und wer vorn liegt, verliert sofort 1.000 (bei Gleichstand alle Führenden). Liegst du selbst allein vorn, verliert niemand etwas.</p></li>
-      <li><span class="karte klein" data-art="strasse" aria-hidden="true"><span class="k-gross">1–6</span></span><p><b>Straße</b>Aufhören ist verboten. Jeder Wurf muss eine Zahl bringen, die noch fehlt. Alle sechs Zahlen bringen 2.000 Punkte und zählen als Tutto.</p></li>
+      <li><span class="karte klein" data-art="strasse" aria-hidden="true"><span class="k-gross">1–6</span></span><p><b>Straße</b>Aufhören ist verboten. Jeder Wurf muss eine Zahl bringen, die noch fehlt. Mindestens eine davon legst du zur Seite. Alle sechs Zahlen bringen 2.000 Punkte und zählen als Tutto.</p></li>
       <li><span class="karte klein" data-art="kleeblatt" aria-hidden="true"><svg class="k-bild"><use href="#b-klee"/></svg></span><p><b>Kleeblatt</b>Aufhören ist verboten. Zwei Tuttos hintereinander gewinnen sofort das Spiel.</p></li>
     </ul>
     <h3 class="zwischen">In dieser App</h3>
     <p class="klein"><b>Am Online-Tisch</b> liegt ein Stapel mit 56 Karten: 25 Bonus, 10 Stop, je 5 ×2, Feuerwerk, Plus/Minus und Straße, 1 Kleeblatt. Ist er durch, wird neu gemischt. Wer anfängt, wird ausgelost und wechselt von Partie zu Partie.</p>
     <p class="klein"><b>Bots</b> gibt es in drei Stufen. Leicht zockt viel zu lange, Mittel etwas zu lange, Schwer rechnet jede Entscheidung durch. Am Tisch stellt der Gastgeber die Stufe in der Lobby ein.</p>
+    <p class="klein"><b>Schwer und die Straße:</b> Oft legt Schwer nur eine von mehreren neuen Zahlen zur Seite. Das ist kein Fehler: Mit mehr Würfeln kommt eher die nächste fehlende Zahl. So klappt die Straße in 20 von 100 Fällen, mit „immer alle raus“ in 16.</p>
     <p class="klein"><b>Gegen Bots</b> wird der Stapel vor jeder Karte neu gemischt.<span data-coach hidden> Nur so stimmt die Bewertung des Coachs genau, sonst müsste man Karten zählen.</span></p>
     <p class="klein">Diese App ist eine inoffizielle Umsetzung. Tutto ist ein Spiel von Abacusspiele: <a href="https://abacusspiele.de/wp-content/uploads/2024/08/Tutto2024_Regel_DE_080524_klein.pdf" target="_blank" rel="noopener">die Spielregel des Verlags (PDF)</a>.</p>
   </div>

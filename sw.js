@@ -22,7 +22,7 @@
  * Updates selbst spielt tests/test-update.mjs durch).
  */
 
-const VERSION = 't8';
+const VERSION = 't9';
 const CACHE = `tutto-${VERSION}`;
 
 const SHELL = [
@@ -84,7 +84,13 @@ async function fuellen() {
 }
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(fuellen().then(() => self.skipWaiting()));
+  event.waitUntil(fuellen().then(() => {
+    // Hat der alte Worker in dem Moment noch zu tun, überhört Chrome die Bitte manchmal und lässt den neuen fünf Minuten
+    // warten (an „Frag mal“ gemessen, 31.12.2026: bei 6 von 30 Updates). Darum gleich noch einmal; wer schon
+    // übernommen hat, merkt nichts davon.
+    setTimeout(() => self.skipWaiting(), 2000);
+    return self.skipWaiting();
+  }));
 });
 
 self.addEventListener('activate', (event) => {

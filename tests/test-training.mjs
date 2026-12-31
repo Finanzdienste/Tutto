@@ -4,7 +4,7 @@
  * Solver selbst aus. Dazu das Blatt „Gegen Bots“: drei Stufen, ein bis drei Bots, weiterspielen oder neu.
  */
 import { check, gleich, fertig } from './pruefen.mjs';
-import { starteBrowser, starteServer, handy, APP_URL, text, gegenBots } from './browser.mjs';
+import { starteBrowser, starteServer, handy, APP_URL, text, gegenBots, hatFeuerwerk } from './browser.mjs';
 import { STAPEL, spielRechnung, pruefeAuswahl } from '../js/logik.js';
 import { bewerte } from '../js/coach.js';
 import { trainingsTisch } from '../js/tisch.js';
@@ -179,7 +179,8 @@ for (let i = 0; i < 4000 && partien < 2; i++) {
     await s.click('#alle-knopf');
     const l = s.locator('#k-links');
     if (await l.isVisible() && await l.isEnabled() && Math.random() < 0.45) await l.click(); else await s.click('#k-rechts');
-  } else await s.waitForTimeout(5);
+  } else if (await hatFeuerwerk(s)) await s.click('#k-rechts');
+  else await s.waitForTimeout(5);
 }
 check('zwei ganze Partien über die Knöpfe gespielt', partien === 2, partien);
 check('dabei kein Fehler in der Seite', h.fehler.length === 0, h.fehler.slice(0, 3));

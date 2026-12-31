@@ -73,6 +73,27 @@ function zug(s, karten, wuerfe, schritte) {
   zug(u, ['400', 'feuerwerk'], [[1, 1, 1, 1, 1, 1], [5, 2, 2, 3, 3, 4], [2, 2, 3, 4, 6]], [[[0, 1, 2, 3, 4, 5], 'karte']]);
   check('Feuerwerk behält auch die Punkte der Karte davor', u.stand[0] === 2000 + 400 + 50, u.stand);
 }
+// ---- Feuerwerk von Hand (t9; aus der Familie, 31.12.2026: „Glaube bei Feuerwerk spielt der automatisch für einen“)
+{
+  const wuerfe = [[1, 2, 2, 3, 3, 4], [5, 1, 1, 1, 6], [1], [2, 2, 3, 3, 4, 6]];
+  const s = spiel([0, 0], 0), bilder = [], v = { karten: ['feuerwerk'], wuerfe: wuerfe.map((w) => w.slice()) };
+  zieheKarte(s, bilder, v, true);
+  gleich('selbst gewürfelt: Nach dem ersten Wurf hält es an', [arten(bilder), s.zug.phase, s.zug.punkte, s.dran], ['karte wurf', 'wahl', 0, 0]);
+  gleich('… es geht nur Weiterwürfeln', erlaubteAktionen('feuerwerk', 5, 0), ['weiter']);
+  check('… Aufhören nicht, und ungültige Würfel auch nicht', !entscheide(s, [0], 'stopp', bilder, v, true).ok && !entscheide(s, [1], 'weiter', bilder, v, true).ok && s.zug.wurf.length === 6);
+  check('ein Tipp: Die 1 liegt zur Seite, fünf Würfel rollen, wieder Halt', entscheide(s, allesGueltige(s), 'weiter', bilder, v, true).ok && arten(bilder) === 'karte wurf wahl wurf' && s.zug.punkte === 100 && s.zug.wurf.length === 5 && s.zug.phase === 'wahl');
+  check('nur einen Teil des Gültigen wegzulegen geht nicht', pruefeWahl(s, [0]) === null && !entscheide(s, [0], 'weiter', bilder, v, true).ok && pruefeWahl(s, [0, 1, 2, 3]).k === 4);
+  entscheide(s, allesGueltige(s), 'weiter', bilder, v, true);
+  const r = entscheide(s, allesGueltige(s), 'weiter', bilder, v, true);
+  check('der letzte Würfel macht das Tutto, danach die Niete: Der Zug ist vorbei, alles ist aufgeschrieben', r.ok && r.tutto && arten(bilder) === 'karte wurf wahl wurf wahl wurf wahl tutto wurf aus zug' && s.stand[0] === 1250 && s.dran === 1, [arten(bilder), s.stand]);
+  const b = spiel([0, 0], 0), dort = [];
+  zieheKarte(b, dort, { karten: ['feuerwerk'], wuerfe: wuerfe.map((w) => w.slice()) });
+  gleich('für einen Bot läuft es weiter von selbst durch – mit denselben Bildern und Punkten', [arten(dort), b.stand], [arten(bilder), s.stand]);
+  const u = spiel([0, 0], 0), v2 = { karten: ['400', 'feuerwerk'], wuerfe: [[1, 1, 1, 1, 1, 1], [5, 2, 2, 3, 3, 4], [2, 2, 3, 4, 6]] };
+  zieheKarte(u, [], v2, true);
+  entscheide(u, [0, 1, 2, 3, 4, 5], 'karte', [], v2, true);
+  check('auch wenn es nach einem Tutto als neue Karte kommt', u.zug.karte === 'feuerwerk' && u.zug.phase === 'wahl' && u.zug.punkte === 2400);
+}
 // ---- Plus/Minus mit mehreren
 {
   const tutto = [[1, 1, 1, 5, 5, 5]], alle = [[[0, 1, 2, 3, 4, 5], 'stopp']];

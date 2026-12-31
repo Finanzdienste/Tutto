@@ -86,6 +86,9 @@ export async function gegenBots(seite, { stufe = '', bots = 0, weiter = false } 
   await seite.waitForSelector('#s-spiel:not([hidden])');
 }
 
+/** Hat dieses Handy gerade ein Feuerwerk? Dann ist alles Gültige schon ausgewählt, und es geht nur Weiterwürfeln. */
+export const hatFeuerwerk = (seite) => seite.evaluate(() => { const k = document.getElementById('k-rechts'); return !k.hidden && !k.disabled && k.dataset.aktion === 'weiter' && document.getElementById('alle-knopf').hidden; });
+
 /** Der Link aus dem Blatt „Freunde einladen“ (knopf: womit es aufgeht); danach ist das Blatt wieder zu. */
 export async function einladungsLink(seite, knopf = '#lobby-einladen') {
   await seite.click(knopf);

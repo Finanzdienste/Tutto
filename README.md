@@ -55,6 +55,11 @@ sein und so“. Daraus wurden die Fassungen t4 bis t6 (t5: mit einem Tipp Tisch 
 | „ein tutorial“ | die erste Runde geführt, am echten Spieltisch; auch beim Warten in der Lobby | „Tutorial“ |
 | „richtig smooth und gut durchdesigned“ | Gestaltung und Bewegung einmal ganz neu | „Gestaltung“ |
 
+Am 31.12.2026 hat Tobi die App in die Familiengruppe geschickt, und von dort kam die erste Rückmeldung: „So ganz klappt
+das noch nicht“ – „Glaube bei Feuerwerk spielt der automatisch für einen“ – „Und bei Straße nehmen die Bots immer nur
+einen raus“. Beides war nach den Regeln richtig und sah trotzdem nach einem Fehler aus. Daraus wurde Fassung t9 (siehe
+„Feuerwerk und Straße“).
+
 ## So spielt die Familie
 
 1. Tobi öffnet die App, trägt seinen Namen ein und tippt **Tisch aufmachen**.
@@ -95,8 +100,8 @@ So spielt die App. Wo die gedruckte Regel Spielraum lässt, steht die Entscheidu
   Seite = Tutto: Die Karte zählt, danach aufhören oder neue Karte und weiter mit sechs Würfeln.
 - 56 Karten: je 5 × Bonus 200, 300, 400, 500, 600 (bei Tutto dazu), 5 × ×2 (Tutto verdoppelt die Punkte des
   Zugs), 10 × Stop, 5 × Feuerwerk (würfeln bis zur Niete, alles Gültige muss zur Seite, die Punkte bleiben),
-  5 × Plus/Minus, 5 × Straße (jeder Wurf muss eine fehlende Zahl bringen; alle sechs = 2.000 und Tutto),
-  1 × Kleeblatt (zwei Tuttos hintereinander gewinnen sofort).
+  5 × Plus/Minus, 5 × Straße (jeder Wurf muss eine fehlende Zahl bringen, mindestens eine davon kommt zur Seite;
+  alle sechs = 2.000 und Tutto), 1 × Kleeblatt (zwei Tuttos hintereinander gewinnen sofort).
 - **Plus/Minus:** Aufhören verboten, die Würfel zählen nicht. Das Tutto bringt genau 1.000 Punkte, und **alle
   Führenden außer dem Würfelnden** verlieren **sofort** 1.000 – auch wenn der Zug danach noch scheitert. Niemand
   fällt unter 0. Liegt der Würfelnde allein vorn, verliert niemand etwas. (Die Regel nennt den Zeitpunkt des
@@ -111,6 +116,42 @@ So spielt die App. Wo die gedruckte Regel Spielraum lässt, steht die Entscheidu
 - Wer anfängt: am Online-Tisch ausgelost, danach reihum der Nächste; gegen Bots von Spiel zu Spiel reihum.
 
 Geprüft in `tests/test-spiel.mjs` (jede Karte, Plus/Minus und Ende mit mehreren Plätzen, Stapel).
+
+## Feuerwerk und Straße
+
+Zwei Karten, bei denen die App bis t8 richtig spielte und trotzdem kaputt wirkte (aus der Familie, 31.12.2026: „Glaube
+bei Feuerwerk spielt der automatisch für einen“, „Und bei Straße nehmen die Bots immer nur einen raus“). Seit t9:
+
+**Beim Feuerwerk würfelt man selbst.** Die Regel lässt nichts zu entscheiden: Nach jedem Wurf muss alles Gültige zur
+Seite, gewürfelt wird bis zur Niete. Darum lief es bis t8 von allein ab, und man sah seinem besten Zug nur zu. Jetzt hält
+die Partie nach jedem Wurf an: Alles Gültige ist schon ausgewählt und lässt sich nicht abwählen, man tippt
+**Weiterwürfeln**, bis die Niete kommt. Die anderen am Tisch sehen jeden Wurf und dabei „Kim hat ein Feuerwerk“. Ein Bot
+würfelt seins weiter in einem Stück durch – auch das eines Menschen, für den er mittendrin einspringt.
+
+- `js/spiel.js`: `zieheKarte()` und `entscheide()` bekommen `selbst`, wenn ein Mensch würfelt (`js/tisch.js`); dann hält
+  `laufe()` beim Feuerwerk in der Phase `wahl` an, erlaubt ist nur alles Gültige und `weiter`.
+- Das Format des Tischs ist gleich geblieben: Eine App von t8 zeigt in dieser Zeit „Kim überlegt“ und spielt ihr eigenes
+  Feuerwerk weiter in einem Stück.
+- Der Coach bewertet dabei nichts, es gibt ja keine Wahl.
+
+**Bei der Straße legen Leicht und Mittel alle neuen Zahlen zur Seite.** Pflicht ist nur eine, und eine ist oft sogar
+besser: Die übrigen Zahlen fehlen dann zwar noch, aber es rollen mehr Würfel, und mit denen trifft man eher die nächste.
+
+| Wer so spielt … | … schafft die Straße |
+|---|---|
+| immer das Beste (Schwer) | 19,69 % |
+| immer nur eine raus | 18,52 % |
+| immer alle raus (Leicht und Mittel) | 16,28 % |
+
+Bis t8 spielten alle drei Stufen das Beste. Am Tisch sah das aus, als könnten die Bots die Karte nicht. Leicht und
+Mittel machen jetzt denselben kleinen Fehler wie fast jeder Mensch, das passt zu ihnen; ihre Stärke ändert es kaum
+(„Bots“). Schwer bleibt bei der Rechnung, sagt aber beim ersten Mal, warum: „Funke legt nur die 1 raus: Mit 5 Würfeln
+kommt eher die nächste fehlende Zahl.“ Der Satz steht drei Sekunden und kommt einmal je Öffnen der App. Dasselbe erklärt
+„Regeln und Karten“ unter „In dieser App“.
+
+Geprüft in `tests/test-feuerwerk.mjs` (im Browser: jeder Wurf von Hand, nichts lässt sich abwählen, die anderen sehen
+mit, die Erklärung bei der Straße, schmale Handys), `tests/test-spiel.mjs`, `tests/test-tisch.mjs` (Mensch und Bot) und
+`tests/test-bot.mjs` (die drei Prozentzahlen exakt nachgerechnet, wer was zur Seite legt, Übernahme mitten im Feuerwerk).
 
 ## Aufbau
 
@@ -265,11 +306,13 @@ Bis t3 spielte jeder Bot so gut, wie es geht. Jetzt gibt es drei Stufen (`js/bot
 
 | Stufe | Wie er spielt | Gewinnt gegen Schwer |
 |---|---|---|
-| **Leicht** | zockt viel zu lange | 26,4 % ± 1,7 |
-| **Mittel** | zockt etwas zu lange | 37,9 % ± 1,9 |
+| **Leicht** | zockt viel zu lange | 25,2 % ± 1,7 |
+| **Mittel** | zockt etwas zu lange | 38,6 % ± 1,9 |
 | **Schwer** | rechnet auf die Gewinnchance (siehe „Der Solver“) | 50 % |
 
-Gemessen am 30.12.2026 mit je 2.500 Partien zu zweit, wer anfängt, wechselt: `node werkzeug/stufen.mjs 2500`.
+Gemessen am 31.12.2026 (t9) mit je 2.500 Partien zu zweit, wer anfängt, wechselt: `node werkzeug/stufen.mjs 2500`.
+Bis t8 spielten Leicht und Mittel auch die Straße wie der Solver: 26,4 % und 37,9 %, der Unterschied liegt also im
+Rauschen. Warum sie dort jetzt alle neuen Zahlen zur Seite legen, steht unter „Feuerwerk und Straße“.
 
 **Warum zocken und nicht würfeln, was kommt?** Ein Bot, der ab und zu Unsinn macht, fühlt sich kaputt an. Leicht
 und Mittel spielen darum vernünftig, aber mit einem Fehler, den auch Menschen machen: Sie hören zu spät auf.
@@ -535,6 +578,10 @@ bei einem Server ohne Haltbarkeit über HTTP/1.1 nie ein (GitHub Pages ist nicht
 **t8**, eine Stunde später: Ein weggeräumter Vorrat füllt sich auch dann wieder, wenn ihn eine Anfrage, die gerade
 unterwegs war, leer wieder angelegt hat. Bis t7 sah der Worker nur nach, ob es ihn gibt.
 
+**t9** (31.12.2026): Der neue Worker bittet nach zwei Sekunden ein zweites Mal ums Übernehmen. Hat der alte in dem
+Moment noch zu tun, überhört Chrome die erste Bitte manchmal und lässt den neuen fünf Minuten warten (an „Frag mal“
+gemessen: bei 6 von 30 Updates; mit der zweiten Bitte bei keinem).
+
 Geprüft in `tests/test-offline.mjs` (Server wirklich abgeschaltet) und `tests/test-update.mjs` (Updates mit echtem
 Service Worker: von einer Fassung bis t5, auf die nächste, halb ausgeliefert, weggeräumter Vorrat, ohne Netz, eine
 Fassung, die nicht anläuft, zwei Fassungen in der offenen App).
@@ -547,7 +594,7 @@ Fassung, die nicht anläuft, zwei Fassungen in der offenen App).
 |---|---|
 | `test-logik` | Auswahlen, Wahrscheinlichkeiten, Zug-Rechnung, Tabelle, Stichprobe der Vergleichsfälle |
 | `test-spiel` | jede Karte, Plus/Minus und Ende mit mehreren Plätzen, Stapel, Bilder, 200 Zufallspartien |
-| `test-bot` | zu zweit gleich dem Solver; Partien mit zwei bis sechs Bots; klare Lagen mit mehreren Plätzen; Leicht und Mittel: regelgerecht, richtig am Ziel, schwächer |
+| `test-bot` | zu zweit gleich dem Solver; Partien mit zwei bis sechs Bots; klare Lagen mit mehreren Plätzen; Leicht und Mittel: regelgerecht, richtig am Ziel, schwächer; Straße: wer was zur Seite legt |
 | `test-tisch` | Bots mit Stufen: wer sie einstellen darf, Ablösen und Einspringen, Tische aus älteren Fassungen, ein bis drei Bots allein |
 | `test-sql` | `supabase/tutto.sql` in einem echten Postgres (PGlite): Versionen, Bilder, Grenzen, Rechte; Nutzung: Melden, Vergessen, Zählen, Trigger, nichts doppelt |
 | `test-sitzung` | mehrere Handys ohne Browser gegen das echte SQL: ganze Partien, verlorene Antworten, Gastgeber fällt aus, jemand geht, jemand steigt ein, Tisch weg, neuere Fassung; ohne Server: ein und drei Bots, alte Spielstände, Tutorial |
@@ -556,6 +603,7 @@ Fassung, die nicht anläuft, zwei Fassungen in der offenen App).
 | `test-einladen` | was per WhatsApp hinausgeht und dass ein Freund damit am Tisch landet; Teilen, Kopieren, Einladung ohne Netz; Tutorial beim Warten in der Lobby |
 | `test-tutorial` | Karten, Würfe und Texte passen zu den Regeln; alle Schritte im Browser, nur das Verlangte geht; Abbrechen, Zurück, Neuladen, wenig Höhe |
 | `test-training` | gegen Bots im Browser mit vorgegebenen Karten und Würfen: Stufen, ein bis drei Bots, Weiterspielen, Überspringen; auf Tobis Gerät sagt der Coach, was der Solver sagt; alle anderen spielen ohne Coach |
+| `test-feuerwerk` | Feuerwerk von Hand, allein und am Tisch; die Erklärung bei der Straße; schmale Handys: Die Würfel verdecken nichts |
 | `test-melden` | was an Tobis Übersicht geht: die Frage, „Okay“ und „Lieber nicht“, eine Partie am Tisch, Spiele gegen Bots, ohne Netz, verlorene Antwort, nichts doppelt, nichts von Testgeräten |
 | `test-online` | vier Handys im Browser: Einladung, Lobby, Bots und ihre Stufe, Partie, jemand ist weg, Einsteigen, Ergebnis, nochmal, Verlassen |
 | `test-update` | eine neue Fassung auf Geräten, die schon eine haben: nie zwei gemischt, kein Fehler, Name und Stand bleiben |

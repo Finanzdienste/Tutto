@@ -4,7 +4,7 @@
  * der nächsten Partie und dem Verlassen.
  */
 import { check, gleich, fertig } from './pruefen.mjs';
-import { starteBrowser, starteServer, handy, APP_URL, text, einladungsLink } from './browser.mjs';
+import { starteBrowser, starteServer, handy, APP_URL, text, einladungsLink, hatFeuerwerk } from './browser.mjs';
 import { neueDatenbank } from './datenbank.mjs';
 
 const D = await neueDatenbank();
@@ -34,6 +34,7 @@ async function zug(seite) {
       if (await l.isVisible() && await l.isEnabled() && Math.random() < 0.5) await l.click({ timeout: 800 }); else await r.click({ timeout: 800 });
       return true;
     }
+    if (await hatFeuerwerk(seite)) { await r.click({ timeout: 800 }); return true; }
   } catch { /* inzwischen hat sich der Tisch geändert */ }
   return false;
 }

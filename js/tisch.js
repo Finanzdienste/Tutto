@@ -199,14 +199,14 @@ export function tu(alt, a, kontext) {
     }
     case 'karte': {
       if (!laeuft || s.dran !== platz || istAutomatisch(bin)) nein('Du bist gerade nicht dran.');
-      const r = zieheKarte(s, bilder, kontext.vorgabe);
+      const r = zieheKarte(s, bilder, kontext.vorgabe, true);
       if (!r.ok) nein(r.grund);
       nachDemZug(stand);
       break;
     }
     case 'wahl': {
       if (!laeuft || s.dran !== platz || istAutomatisch(bin)) nein('Du bist gerade nicht dran.');
-      const r = entscheide(s, a.positionen, a.aktion, bilder, kontext.vorgabe);
+      const r = entscheide(s, a.positionen, a.aktion, bilder, kontext.vorgabe, true);
       if (!r.ok) nein(r.grund);
       nachDemZug(stand);
       break;

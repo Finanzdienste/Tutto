@@ -120,8 +120,9 @@ Aufbau stehen ausführlich in README.md: vor größeren Änderungen den passende
 - Der Stand eines Online-Tischs (`js/tisch.js`, Feld `f` = FORMAT) wandert zwischen Handys mit verschiedenen
   Fassungen der App. Neue Felder so, dass alte Fassungen sie mittragen; was alte Fassungen nicht verstehen
   können, braucht ein höheres FORMAT (dann sagt die alte App „neu laden“ und fasst den Tisch nicht an).
-- Bots (README „Bots“): Leicht und Mittel zocken, sie machen keinen Unsinn. Wer `ZOCKEN` in `js/bot.js` ändert, misst
-  neu und trägt die Zahlen ins README ein. Ein Bot ohne `stufe` und einer, der für einen Menschen einspringt, spielen
+- Bots (README „Bots“): Leicht und Mittel zocken, sie machen keinen Unsinn; bei der Straße legen sie alle neuen Zahlen
+  zur Seite (README „Feuerwerk und Straße“). Wer `ZOCKEN` oder die Straße in `js/bot.js` ändert, misst neu und trägt die
+  Zahlen ins README ein. Ein Bot ohne `stufe` und einer, der für einen Menschen einspringt, spielen
   schwer.
 - Tutorial (README „Tutorial“): Karten, Würfe und Texte stehen in `js/tutorial.js`. `tests/test-tutorial.mjs` rechnet
   jede Zahl in den Texten nach; ein Text hat bei 360 Pixeln höchstens drei Zeilen. Ändert sich ein Knopf oder ein
