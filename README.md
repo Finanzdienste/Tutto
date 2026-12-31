@@ -98,8 +98,8 @@ Was unterwegs passieren kann:
 
 Es gilt die Spielregel des Verlags, ohne Hausregeln. Tobi, 31.12.2026: „Ne wir wollen nach den offiziellen Regeln
 spielen“ (auf das Angebot, beim Feuerwerk eine Hausregel zum Einschalten zu bauen). An dem Tag noch einmal Satz für Satz
-gegen die Ausgabe von 2024 gelesen: Es passt alles, bis auf eine Abweichung mit Absicht – allein gegen Bots wird vor jeder
-Karte neu gemischt (unten, „Stapel“).
+gegen die Ausgabe von 2024 gelesen: Es passt alles. Eine Abweichung gab es bis t10 mit Absicht – allein gegen Bots wurde
+vor jeder Karte neu gemischt –, seit t11 ist auch die weg („Der echte Stapel“).
 
 So spielt die App. Wo die gedruckte Regel Spielraum lässt, steht die Entscheidung dabei.
 
@@ -119,10 +119,9 @@ So spielt die App. Wo die gedruckte Regel Spielraum lässt, steht die Entscheidu
 - **Ende:** Schreibt jemand 6.000 oder mehr auf, wird die Runde zu Ende gespielt. Dann gewinnt der höchste
   Stand, bei Gleichstand gewinnen mehrere. Das gilt auch, wenn der Auslöser durch ein späteres Plus/Minus
   wieder unter 6.000 fällt.
-- **Stapel:** Am Online-Tisch wird ein echter Stapel leer gespielt und erst dann neu gemischt. Im Stand des
-  Tischs steht nur, wie viele Karten jeder Art noch drin sind, nicht ihre Reihenfolge – niemand kann die
-  nächste Karte nachlesen. Allein gegen Bots wird vor jeder Karte neu gemischt, weil nur so die Bewertung des
-  Coachs genau stimmt (sonst müsste man Karten zählen).
+- **Stapel:** Überall liegt ein Stapel mit 56 Karten, der leer gespielt und erst dann neu gemischt wird – am Online-Tisch
+  schon immer, gegen Bots seit t11. Jede Partie beginnt mit einem vollen. Im Stand steht nur, wie viele Karten jeder Art
+  noch drin sind, nicht ihre Reihenfolge: Niemand kann die nächste Karte nachlesen.
 - Wer anfängt: am Online-Tisch ausgelost, danach reihum der Nächste; gegen Bots von Spiel zu Spiel reihum.
 
 Geprüft in `tests/test-spiel.mjs` (jede Karte, Plus/Minus und Ende mit mehreren Plätzen, Stapel).
@@ -189,13 +188,13 @@ Vanilla-ES-Module ohne Bauschritt, keine Abhängigkeiten zur Laufzeit.
 | `js/freunde.js` | die Freundesliste: der geheime Schlüssel, der Abgleich mit dem Server, was ohne Netz liegen bleibt |
 | `js/profil.js` | was man davon sieht: die Blätter „Freunde“, „Freund“ und „Deine Statistik“, die Karten mit Fragen und Einladungen |
 | `js/spiel.js` | die Regeln für zwei bis sechs Plätze; jede Aktion liefert „Bilder“ |
-| `js/bot.js` | der Bot in drei Stufen (Schwer: für zwei Plätze exakt der Solver, sonst gegen den Stärksten gerechnet) |
+| `js/bot.js` | der Bot in drei Stufen (Schwer: für zwei Plätze dasselbe wie der Coach, sonst gegen den Stärksten gerechnet; er zählt die Karten mit) |
 | `js/coach.js` | bewertet und begründet Entscheidungen |
-| `js/logik.js`, `js/daten.js` | Würfel, Wahrscheinlichkeiten, Zug-Rechnung; die Tabelle des Solvers |
+| `js/logik.js`, `js/daten.js`, `js/stapeldaten.js` | Würfel, Wahrscheinlichkeiten, Zug-Rechnung; die Tabelle des Solvers; was die Karten im Stapel ausmachen |
 | `js/netz.js`, `js/config.js` | der Weg zum Server, Codes, Einladungen und Freundeslinks; Adresse und öffentlicher Schlüssel |
 | `sw.js`, `manifest.webmanifest`, `bilder/` | Vorrat für den Betrieb ohne Netz; Installation, Kurzbefehl „Gegen Bots“, Bilder für den Installieren-Dialog |
 | `supabase/tutto.sql` | Tabellen und Funktionen der Online-Tische, darunter die Abschnitte „Nutzung“ (was die App meldet) und „Freunde“ |
-| `werkzeug/` | Solver (`solver.c`), Tabelle bauen (`daten_bauen.py`), Vergleichspartien (`partien.mjs`), Stärke der Stufen messen (`stufen.mjs`), Symbole (`icons.mjs`), Bilder für den Installieren-Dialog (`bilder.mjs`) |
+| `werkzeug/` | Solver (`solver.c`), Tabelle bauen (`daten_bauen.py`), der echte Stapel (`stapel.c`, `stapel_bauen.py`, Gegenprobe mit gespielten Partien `stapel_probe.c`), Vergleichspartien (`partien.mjs`), Stärke der Stufen messen (`stufen.mjs`), Symbole (`icons.mjs`), Bilder für den Installieren-Dialog (`bilder.mjs`) |
 | `tests/` | siehe „Tests“ |
 
 **Bilder.** Jede Aktion im Spiel hängt kleine Momentaufnahmen an eine Liste: Zug beginnt, Karte aufgedeckt,
@@ -387,7 +386,8 @@ python3 werkzeug/daten_bauen.py /tmp/W2.bin /tmp/Hf2.txt
 ```
 
 `js/logik.js` rechnet im Browser für den aktuellen Stand den ganzen Zug rückwärts (welche Würfel, aufhören
-oder weiter) und nimmt als Wert danach die Tabelle. Zahlen zum Merken und zum Gegenprüfen:
+oder weiter) und nimmt als Wert danach die Tabelle. Was gerade noch im Stapel liegt, kommt seit t11 dazu (nächster
+Abschnitt). Zahlen zum Merken und zum Gegenprüfen, mit dem Durchschnitt aller 56 Karten:
 
 | | |
 |---|---|
@@ -410,8 +410,62 @@ Wie das geprüft ist:
 **Mit mehr als zwei Plätzen** gibt es keine fertige Tabelle. Der Bot („Schwer“) rechnet dann, als spielte er nur gegen
 den Stärksten der anderen; schreibt er 6.000 auf oder ist es sein letzter Zug, zählt, wie wahrscheinlich
 keiner der Plätze nach ihm seinen Stand noch überholt. Für zwei Plätze kommt dabei exakt die Rechnung des
-Solvers heraus (`tests/test-bot.mjs` vergleicht Zahl für Zahl). Am Online-Tisch spielt er außerdem mit echtem
-Stapel, zählt aber keine Karten. Er ist dort also sehr gut, nicht beweisbar optimal.
+Solvers heraus (`tests/test-bot.mjs` und `tests/test-stapel.mjs` vergleichen Zahl für Zahl). Mit mehr Plätzen ist er also
+sehr gut, nicht beweisbar optimal.
+
+## Der echte Stapel
+
+Tobi, 31.12.2026: „Ja, es soll in jedem Modus ein Stapel leer gespielt werden. Dann müssen wir den Coach halt anpassen“.
+Bis t10 kam gegen Bots jede Karte aus allen 56, weil der Coach nur so rechnen konnte. Seit t11 liegt auch dort ein Stapel,
+und Coach und „Schwer“ zählen mit. Ein Spiel, das beim Update noch lief, bekommt einen frisch gemischten Stapel und geht
+weiter.
+
+**Was das für die Rechnung heißt.** Nach zwanzig Karten können noch neun Stop unter 36 sein oder nur drei. Das zählt in
+diesem Zug (lohnt sich noch eine Karte?) und danach, denn der Gegner und man selbst ziehen weiter aus demselben Rest. Eine
+Tabelle dafür gibt es nicht: Es sind über 200 Millionen mögliche Reste, jeder mit 28.800 Ständen. So geht es trotzdem
+(`js/logik.js`):
+
+- **In diesem Zug** (`stapelRechnung`) kommt die nächste Karte aus dem Rest und die übernächste aus dem Rest ohne sie. Erst
+  bei der dritten Karte im selben Zug fehlt von den beiden davor nur eine; das macht keinen Unterschied, den man messen kann.
+- **Nach diesem Zug** (`nachZug`) hilft, dass sich die Gewinnchance fast geradlinig mit dem Rest verschiebt: um „Anteil der
+  Karte im Rest minus Anteil im vollen Stapel“ mal ihre Wirkung, zusammengezählt über die elf Kartenarten. Die Wirkung hängt
+  am Spielstand und daran, wie viele Karten noch kommen, bis neu gemischt wird. `werkzeug/stapel.c` rechnet sie als Ableitung
+  rückwärts durch jeden Zug, bis zu 44 Züge weit; `werkzeug/stapel_bauen.py` verpackt die 17 Millionen Werte auf 47 kB
+  (`js/stapeldaten.js`).
+
+```
+gcc -O3 -march=native -ffast-math -fopenmp -o /tmp/stapel werkzeug/stapel.c -lm
+(cd /tmp && ./stapel 44)                                # braucht W2.bin vom Solver, 20 Minuten auf zwei Kernen
+python3 werkzeug/stapel_bauen.py /tmp
+```
+
+**Wie das geprüft ist:**
+
+- Gegen gespielte Partien, ohne jede Näherung: 80 zufällige Entscheidungen aus Partien mit echtem Stapel, je zwei
+  Möglichkeiten, jede vier Millionen Mal zu Ende gespielt (`werkzeug/stapel_probe.c`; das Ergebnis liegt in
+  `tests/stapel-gespielt.txt` und läuft bei jedem Test mit). Was die App als Verlust nennt, liegt im Mittel 0,08
+  Prozentpunkte daneben, 0,03 davon sind der Zufall der Partien selbst. Ohne Karten zählen wären es 0,37. In 40 Lagen, in
+  denen sich beide Rechnungen am stärksten widersprechen, waren es 0,13 statt 0,92.
+- An 92.000 Entscheidungen aus 2.500 Partien gegen die unverpackten Tabellen, eine Karte tiefer gerechnet (einmalig, am
+  31.12.2026): Die Verluste weichen im Mittel um 0,03 Prozentpunkte ab, in 99 von 100 Fällen um höchstens 0,13. Wer immer tut,
+  was die App für das Beste hält, verschenkt je Partie 0,001 Prozentpunkte.
+- Der letzte Zug gegen eine zweite Rechnung ohne jede Abkürzung, als Baum über alle Würfe und Stapel; dieselbe Zahl für
+  Coach und Bot; jede Chance zwischen 0 und 1 bei jedem Stapel (`tests/test-stapel.mjs`).
+- Ganze Partien ab 0 : 0 mit echtem Stapel: Der Erste gewinnt 47,99 % ± 0,03 (die Tabelle sagt 47,94 %).
+
+**Was Karten zählen bringt: fast nichts.** In 98,5 von 100 Entscheidungen ist die beste Wahl dieselbe wie ohne Zählen, und
+wer es lässt, verschenkt je Partie 0,1 Prozentpunkte Gewinnchance. Die alten Faustregeln gelten also weiter. Je leerer der
+Stapel, desto mehr macht es aus: Unter zwanzig Karten bringt es je Entscheidung zehnmal so viel wie am Anfang. Eine Partie zu
+zweit braucht im Schnitt 31 Karten.
+
+**Was man davon sieht** (nur mit Coach): Unter den Knöpfen steht, was noch im Stapel liegt (`#stapelzeile`) – er zählt mit,
+also soll man es auch können. Die Begründungen nennen, wie viele Stop noch kommen können. War eine Wahl nur wegen des Stapels
+falsch, steht das dabei: „Mit allen 56 Karten wäre deine Wahl richtig gewesen.“ Am Online-Tisch steht nichts davon.
+
+**„Gleich gut“** heißt mit Stapel: höchstens 0,1 Prozentpunkte schlechter (bis t10: 0,005). Feiner ist die Rechnung nicht.
+
+**Ohne Stapel** (`stapel: null`) rechnet alles weiter mit dem Durchschnitt. Das braucht nur noch `werkzeug/partien.mjs`, um
+die Tabelle nachzuprüfen.
 
 ## Bots
 
@@ -422,7 +476,7 @@ Bis t3 spielte jeder Bot so gut, wie es geht. Jetzt gibt es drei Stufen (`js/bot
 |---|---|---|
 | **Leicht** | zockt viel zu lange | 25,2 % ± 1,7 |
 | **Mittel** | zockt etwas zu lange | 38,6 % ± 1,9 |
-| **Schwer** | rechnet auf die Gewinnchance (siehe „Der Solver“) | 50 % |
+| **Schwer** | rechnet auf die Gewinnchance und zählt die Karten mit (siehe „Der Solver“ und „Der echte Stapel“) | 50 % |
 
 Gemessen am 31.12.2026 (t9) mit je 2.500 Partien zu zweit, wer anfängt, wechselt: `node werkzeug/stufen.mjs 2500`.
 Bis t8 spielten Leicht und Mittel auch die Straße wie der Solver: 26,4 % und 37,9 %, der Unterschied liegt also im
@@ -460,12 +514,12 @@ Geprüft in `tests/test-bot.mjs` (regelgerecht, richtig am Ziel, Leicht deutlich
 
 Allein gegen einen Bot (im Code „Training“) kann ein Coach mitrechnen, alles auf dem Handy. Vor dem Ausführen wird
 jede Entscheidung bewertet: alle Möglichkeiten mit ihrer Gewinnchance, die beste, der Verlust in Prozentpunkten.
-Urteile: „Optimal“, „Gleich gut“ (bis 0,005 Punkte), „Fast optimal“ (unter 0,25), „Nicht optimal“. Dazu eine
-Begründung aus der Rechnung (Niete-Risiko, Punkteschnitt, letzter Zug …), der Verlauf aller Entscheidungen und
-eine Bilanz.
+Urteile: „Optimal“, „Gleich gut“ (bis 0,1 Punkte), „Fast optimal“ (unter 0,25), „Nicht optimal“. Dazu eine
+Begründung aus der Rechnung (Niete-Risiko, Punkteschnitt, was noch im Stapel liegt, letzter Zug …), der Verlauf aller
+Entscheidungen und eine Bilanz.
 
-Den Coach gibt es nur gegen **einen** Bot: Nur dort (zwei Spieler, jedes Mal neu gemischt) ist die Bewertung
-exakt. Er rechnet immer so, als spielte der Gegner perfekt. Gegen „Schwer“ stimmt das, und nur dann steht auch die
+Den Coach gibt es nur gegen **einen** Bot: Nur für zwei Spieler gibt es die Tabelle. Seit t11 zählt er die Karten mit
+(„Der echte Stapel“). Er rechnet immer so, als spielte der Gegner perfekt. Gegen „Schwer“ stimmt das, und nur dann steht auch die
 Gewinnchance in der Kopfzeile. Gegen Leicht und Mittel ist sein Urteil weiter ein guter Maßstab (die Fußzeile
 sagt, womit er rechnet), die Chance wäre aber zu niedrig und bleibt weg.
 
@@ -718,6 +772,7 @@ Fassung, die nicht anläuft, zwei Fassungen in der offenen App, mitten im Tippen
 | `test-logik` | Auswahlen, Wahrscheinlichkeiten, Zug-Rechnung, Tabelle, Stichprobe der Vergleichsfälle |
 | `test-spiel` | jede Karte, Plus/Minus und Ende mit mehreren Plätzen, Stapel, Bilder, 200 Zufallspartien |
 | `test-bot` | zu zweit gleich dem Solver; Partien mit zwei bis sechs Bots; klare Lagen mit mehreren Plätzen; Leicht und Mittel: regelgerecht, richtig am Ziel, schwächer; Straße: wer was zur Seite legt |
+| `test-stapel` | der echte Stapel: der letzte Zug gegen eine zweite Rechnung, Verluste gegen Millionen gespielter Partien, Coach und Bot gleich, was der Coach dazu sagt |
 | `test-tisch` | Bots mit Stufen: wer sie einstellen darf, Ablösen und Einspringen, Tische aus älteren Fassungen, ein bis drei Bots allein; Feuerwerk von Mensch und Bot; die letzten fünf Ergebnisse |
 | `test-statistik` | zählt jede Partie genau einmal: Rang, Serien, Rekorde, gegen wen; verpasster Schluss, alter Stand, lange Listen |
 | `test-sql` | `supabase/tutto.sql` in einem echten Postgres (PGlite): Versionen, Bilder, Grenzen, Rechte; Nutzung: Melden, Vergessen, Zählen, Trigger, nichts doppelt |
@@ -829,6 +884,19 @@ Stand 31.12.2026 (Fassung t9: Feuerwerk von Hand, Straße):
 - Am Server hat sich nichts geändert. An der Live-Adresse mit einem Browser, der t8 im Vorrat hatte: erst t8, nach vier
   Sekunden von selbst t9, kein Fehler; beim nächsten Öffnen gleich t9. Danach ein Feuerwerk mit vorgegebenen Würfen von
   Hand gespielt und die Straße eines Bots auf Schwer mit ihrer Erklärung gesehen.
+
+Stand 31.12.2026 (Fassung t10: Freundesliste und Statistik):
+
+- Nur der Abschnitt „Freunde“ als Migration `tutto_freunde` eingespielt. Vorher in PGlite geprobt: der Stand von t9 plus
+  dieser Abschnitt ergibt dasselbe wie die ganze Datei. Auf dem Server verglichen: 20 Funktionen und 10 Tabellen mit
+  Prüfsummen, Rechten, Spalten und Indizes wie in der Datei. Die Sicherheitshinweise von Supabase nennen Tutto weiter nur an
+  den zwei gewollten Stellen (jetzt zehn Tabellen, zehn Funktionen).
+- An der Live-Adresse mit zwei Browserprofilen und dem echten Server: t9, nach gut vier Sekunden von selbst t10; die alte
+  Bilanz ist da (3 Siege in 7 Partien); Freundeslink, „Ja“, Einladung an den Tisch mit einem Tipp, zwei Runden mit gleichem
+  Stand, Freundesliste auf beiden gelöscht. 13 Punkte geprüft, kein Aufruf gescheitert, kein Fehler in der Seite, gefragt
+  wurden nur github.io und der Server der Tische.
+- Danach lagen auf dem Server weder Profile noch Paare noch Einladungen. Ein Probetisch bleibt liegen, der Server räumt ihn
+  nach 30 Tagen ohne Änderung weg.
 
 ## Gestaltung
 

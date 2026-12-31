@@ -14,11 +14,13 @@
  *    weg, auch wenn der Zug danach scheitert. Niemand fällt unter 0.
  *  - Schreibt jemand 6.000 oder mehr auf, wird die Runde zu Ende gespielt. Dann gewinnt der höchste Stand,
  *    bei Gleichstand gewinnen mehrere.
- *  - stapel = null: Die Karte kommt jedes Mal aus allen 56 Karten (so rechnet der Solver, so spielt das
- *    Training). Sonst wird ein echter Stapel leer gespielt und erst dann neu gemischt. Im Zustand steht nur,
- *    wie viele Karten jeder Art noch drin sind – nicht ihre Reihenfolge, die soll niemand nachlesen können.
+ *  - Ein Stapel mit 56 Karten wird leer gespielt und erst dann neu gemischt, in jedem Modus (Tobi, 31.12.2026: „es soll in
+ *    jedem Modus ein Stapel leer gespielt werden“). Im Zustand steht nur, wie viele Karten jeder Art noch drin sind –
+ *    nicht ihre Reihenfolge, die soll niemand nachlesen können.
+ *    stapel = null: Die Karte kommt jedes Mal aus allen 56. So rechnet die Tabelle des Solvers, und nur um sie
+ *    nachzuprüfen, gibt es das noch (werkzeug/partien.mjs). Bis t10 lief so auch das Spiel gegen Bots.
  */
-import { STAPEL, KARTEN_NR, auswahlen, neueZahlen, pruefeAuswahl, positionenFuer } from './logik.js';
+import { STAPEL, KARTEN_NR, auswahlen, neueZahlen, pruefeAuswahl, positionenFuer, vollerStapel, kartenZahl, ohneKarte } from './logik.js';
 
 export const ZIEL_PUNKTE = 6000;
 export const MIN_PLAETZE = 2;
@@ -34,7 +36,7 @@ function geraeteZufall() {
   return vorrat[--frei] / 4294967296;
 }
 let zufall = geraeteZufall;
-/** Tests spielen feste Folgen: setzeZufall(f). Ohne Argument gilt wieder der Zufall des Geräts. */
+/** Tests spielen feste Folgen: setzeZufall(f). f darf für eine Karte auch ihren Namen liefern. Ohne Argument gilt wieder der Zufall des Geräts. */
 export function setzeZufall(f) { zufall = f || geraeteZufall; }
 
 /** Eine ganze Zahl von 0 bis n - 1, jede gleich wahrscheinlich. */
@@ -46,21 +48,17 @@ export function wuerfle(n) {
   return w;
 }
 
-function zufallsKarte(s) {
-  let mengen = s.stapel;
-  if (mengen) {
-    // Stapel durchgespielt: alle 56 Karten kommen zurück.
-    if (mengen.every((x) => x === 0)) STAPEL.forEach((k, i) => { mengen[i] = k.anzahl; });
-  } else mengen = STAPEL.map((k) => k.anzahl);
-  let x = Math.floor(zufall() * mengen.reduce((a, b) => a + b, 0));
-  for (let i = 0; i < STAPEL.length; i++) {
-    if (x < mengen[i]) {
-      if (s.stapel) s.stapel[i]--;
-      return STAPEL[i].id;
-    }
-    x -= mengen[i];
+/** Nimmt die nächste Karte vom Stapel. Ist er leer, kommen vorher alle 56 zurück. karte (nur Tests und Tutorial): genau diese. */
+function zieheVomStapel(s, karte) {
+  let nr = STAPEL.findIndex((k) => k.id === karte);
+  if (nr < 0) {
+    const mengen = s.stapel && kartenZahl(s.stapel) ? s.stapel : vollerStapel(), z = zufall();
+    if (typeof z === 'string') return zieheVomStapel(s, z);
+    let x = Math.floor(z * kartenZahl(mengen));
+    for (nr = 0; x >= mengen[nr]; nr++) x -= mengen[nr];
   }
-  return STAPEL[0].id;
+  if (s.stapel) s.stapel = ohneKarte(s.stapel, nr);
+  return STAPEL[nr].id;
 }
 
 // ---------- Fragen an den Zustand ----------
@@ -83,7 +81,7 @@ export function folgende(s) {
   return liste;
 }
 /** Wie viele Karten noch im Stapel liegen (null = es wird jedes Mal neu gemischt). */
-export const kartenImStapel = (s) => (s.stapel ? s.stapel.reduce((a, b) => a + b, 0) : null);
+export const kartenImStapel = (s) => (s.stapel ? kartenZahl(s.stapel) : null);
 
 /** So sieht der Solver für zwei die Lage dessen, der dran ist (Stände in 50er-Schritten). */
 export function rechenLage(s) {
@@ -157,12 +155,12 @@ function neuerZug(s) {
   s.zug = { punkte: 0, karte: null, karten: 0, wuerfel: 6, wurf: null, seite: [], liegt: [], klee: 0, abzug: 0, phase: 'karte', ergebnis: null };
 }
 
-/** n Plätze, starter beginnt jede Runde. mitStapel: echter Stapel (true) oder jedes Mal neu gemischt (false). */
-export function neuesSpiel(n, starter, mitStapel) {
+/** n Plätze, starter beginnt jede Runde. mitStapel false: jede Karte aus allen 56 (nur zum Nachprüfen der Tabelle). */
+export function neuesSpiel(n, starter, mitStapel = true) {
   if (!Number.isInteger(n) || n < MIN_PLAETZE || n > MAX_PLAETZE) throw new Error('Tutto geht mit zwei bis sechs Plätzen.');
   const s = {
     n, stand: new Array(n).fill(0), starter, dran: starter, runde: 1, ziel: -1, ende: null, zug: null, zugNr: 0,
-    stapel: mitStapel ? STAPEL.map((k) => k.anzahl) : null,
+    stapel: mitStapel ? vollerStapel() : null,
   };
   neuerZug(s);
   return s;
@@ -170,7 +168,7 @@ export function neuesSpiel(n, starter, mitStapel) {
 
 function deckeAuf(s, karte) {
   const z = s.zug;
-  z.karte = karte || zufallsKarte(s);
+  z.karte = zieheVomStapel(s, karte);
   z.karten++;
   z.wuerfel = 6; z.wurf = null; z.seite = []; z.liegt = []; z.klee = 0;
   if (z.karte === 'stop') {

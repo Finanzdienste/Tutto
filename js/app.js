@@ -31,7 +31,7 @@ import { freunde } from './freunde.js';
 import { profil } from './profil.js';
 
 /** Dieselbe Fassung steht als VERSION in sw.js und ganz oben in index.html (tests/test-app.mjs vergleicht alle drei). */
-export const FASSUNG = 't10';
+export const FASSUNG = 't11';
 
 const speicher = {
   lies(key) { try { const t = localStorage.getItem(key); return t ? JSON.parse(t) : null; } catch { return null; } },

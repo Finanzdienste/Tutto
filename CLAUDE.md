@@ -117,9 +117,13 @@ Aufbau stehen ausführlich in README.md: vor größeren Änderungen den passende
 - Es gilt die Spielregel des Verlags, keine Hausregeln (Tobi, 31.12.2026: „Ne wir wollen nach den offiziellen Regeln
   spielen“). Sagt jemand aus der Familie, etwas laufe falsch: erst in der Regel nachlesen (PDF, Link im README oben), dann
   antworten. Passt es zur Regel und wirkt trotzdem wie ein Fehler, sagt die App es an der Stelle, wo die Frage entsteht.
-- Regeln und Rechnung gehören zusammen: `js/logik.js`, `js/daten.js` und `werkzeug/solver.c` rechnen mit
-  denselben Regeln. Wer eine Regel ändert, muss den Solver neu laufen lassen und `js/daten.js` neu bauen
-  (README „Der Solver“) – sonst urteilt der Coach falsch. `js/daten.js` nie von Hand ändern.
+- Regeln und Rechnung gehören zusammen: `js/logik.js`, `js/daten.js`, `js/stapeldaten.js`, `werkzeug/solver.c` und
+  `werkzeug/stapel.c` rechnen mit denselben Regeln. Wer eine Regel ändert, muss den Solver neu laufen lassen und beide
+  Dateien neu bauen (README „Der Solver“, „Der echte Stapel“), dazu `tests/stapel-gespielt.txt` neu spielen lassen – sonst
+  urteilt der Coach falsch. `js/daten.js` und `js/stapeldaten.js` nie von Hand ändern.
+- Der Stapel (README „Der echte Stapel“): In jedem Modus werden 56 Karten leer gespielt und erst dann neu gemischt (Tobi,
+  31.12.2026). Coach und „Schwer“ zählen mit, Leicht und Mittel nicht. Was noch darin liegt, steht nur bei Tobi unter den
+  Knöpfen (`#stapelzeile`); ob andere das auch sehen sollen, entscheidet er.
 - Der Stand eines Online-Tischs (`js/tisch.js`, Feld `f` = FORMAT) wandert zwischen Handys mit verschiedenen
   Fassungen der App. Neue Felder so, dass alte Fassungen sie mittragen; was alte Fassungen nicht verstehen
   können, braucht ein höheres FORMAT (dann sagt die alte App „neu laden“ und fasst den Tisch nicht an).

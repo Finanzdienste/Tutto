@@ -8,7 +8,7 @@
    andere aber aus seinem Vorrat: Beim ersten Öffnen nach einem Update lief die neue Seite mit dem alten Code. Liegt
    noch der Vorrat einer älteren Fassung da, zeigt diese Stelle deshalb die Seite, die zu ihm gehört. Der neue Worker
    lädt inzwischen, übernimmt, und dann lädt sich die App einmal neu. Die Fassung hier zählt mit sw.js mit. */
-var TUTTO = { fassung: 't10', los: true, laeuft: false };
+var TUTTO = { fassung: 't11', los: true, laeuft: false };
 (function (sw) {
   if (!sw || !sw.controller || !window.caches) return;
   var html = document.documentElement, bekannt = false, getauscht = false, zuSpaet = false;
@@ -266,6 +266,9 @@ var TUTTO = { fassung: 't10', los: true, laeuft: false };
     <div class="warte" id="warte"><span><span id="warte-text"></span><small id="warte-klein"></small></span><button type="button" class="textknopf" id="warte-knopf" hidden></button></div>
   </section>
 
+  <!-- Nur mit Coach: was noch im Stapel liegt. Er zählt mit, also soll man es auch können. -->
+  <p class="stapelzeile" id="stapelzeile" hidden></p>
+
   <section class="coach" id="coach" data-art="leer" aria-labelledby="urteil-kopf" hidden>
     <div class="coach-kopf">
       <h2 class="urteil-kopf" id="urteil-kopf"><svg id="urteil-bild" aria-hidden="true" hidden><use id="urteil-zeichen" href="#z-haken"/></svg><span id="urteil-titel">Coach</span></h2>
@@ -350,11 +353,11 @@ var TUTTO = { fassung: 't10', los: true, laeuft: false };
       <li><span class="karte klein" data-art="kleeblatt" aria-hidden="true"><svg class="k-bild"><use href="#b-klee"/></svg></span><p><b>Kleeblatt</b>Aufhören ist verboten. Zwei Tuttos hintereinander gewinnen sofort das Spiel.</p></li>
     </ul>
     <h3 class="zwischen">In dieser App</h3>
-    <p class="klein"><b>Am Online-Tisch</b> liegt ein Stapel mit 56 Karten: 25 Bonus, 10 Stop, je 5 ×2, Feuerwerk, Plus/Minus und Straße, 1 Kleeblatt. Ist er durch, wird neu gemischt. Wer anfängt, wird ausgelost und wechselt von Partie zu Partie.</p>
-    <p class="klein"><b>Bots</b> gibt es in drei Stufen. Leicht zockt viel zu lange, Mittel etwas zu lange, Schwer rechnet jede Entscheidung durch. Am Tisch stellt der Gastgeber die Stufe in der Lobby ein.</p>
+    <p class="klein"><b>Der Stapel</b> hat 56 Karten: 25 Bonus, 10 Stop, je 5 ×2, Feuerwerk, Plus/Minus und Straße, 1 Kleeblatt. Er wird leer gespielt, am Tisch und gegen Bots, und erst dann neu gemischt.<span data-coach hidden> Der Coach zählt mit, was noch darin liegt.</span></p>
+    <p class="klein"><b>Wer anfängt,</b> wird am Online-Tisch ausgelost und wechselt von Partie zu Partie.</p>
+    <p class="klein"><b>Bots</b> gibt es in drei Stufen. Leicht zockt viel zu lange, Mittel etwas zu lange, Schwer rechnet jede Entscheidung durch und zählt die Karten mit. Am Tisch stellt der Gastgeber die Stufe in der Lobby ein.</p>
     <p class="klein"><b>Feuerwerk:</b> Einen Drilling liegen lassen, aufhören oder nach einem Tutto eine neue Karte ziehen geht nicht. So steht es in der Spielregel des Verlags, sie ist unten verlinkt.</p>
     <p class="klein"><b>Schwer und die Straße:</b> Oft legt Schwer nur eine von mehreren neuen Zahlen zur Seite. Das ist kein Fehler: Mit mehr Würfeln kommt eher die nächste fehlende Zahl. So klappt die Straße in 20 von 100 Fällen, mit „immer alle raus“ in 16.</p>
-    <p class="klein"><b>Gegen Bots</b> wird der Stapel vor jeder Karte neu gemischt.<span data-coach hidden> Nur so stimmt die Bewertung des Coachs genau, sonst müsste man Karten zählen.</span></p>
     <p class="klein">Diese App ist eine inoffizielle Umsetzung. Tutto ist ein Spiel von Abacusspiele: <a href="https://abacusspiele.de/wp-content/uploads/2024/08/Tutto2024_Regel_DE_080524_klein.pdf" target="_blank" rel="noopener">die Spielregel des Verlags (PDF)</a>.</p>
   </div>
 

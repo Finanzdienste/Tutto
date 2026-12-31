@@ -11,7 +11,7 @@ import { neueDatenbank } from '../tests/datenbank.mjs';
 import { STAPEL } from '../js/logik.js';
 
 const ziel = (name) => new URL(`../bilder/${name}.png`, import.meta.url).pathname;
-const K = (id) => { let n = 0; for (const k of STAPEL) { if (k.id === id) return (n + 0.5) / 56; n += k.anzahl; } throw new Error(id); };
+const K = (id) => { if (!STAPEL.some((k) => k.id === id)) throw new Error(id); return id; };      // js/spiel.js nimmt sie beim Namen
 const W = (...augen) => augen.map((a) => (a - 0.5) / 6);
 const gibVor = (seite, werte) => seite.evaluate((w) => { const q = w.slice(); window.__TUTTO_TEST.zufall(() => (q.length ? q.shift() : Math.random())); }, werte);
 

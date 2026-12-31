@@ -12,6 +12,7 @@ import { Netzfehler, Serverfehler, neuerCode, codeAus, einladung } from '../js/n
 import { Regelfehler, saubererName } from '../js/tisch.js';
 import { neuerBot } from '../js/bot.js';
 import { setzeZufall } from '../js/spiel.js';
+import { STAPEL, vollerStapel, kartenZahl } from '../js/logik.js';
 import { ABLAUF } from '../js/tutorial.js';
 
 const D = await neueDatenbank();
@@ -310,7 +311,15 @@ const nummernOk = (h) => h.gesehen.every((b, i) => i === 0 || b.nr === h.gesehen
     await schlaf(1);
   }
   check('F: die Partie gegen den Bot läuft zu Ende', s.stand.phase === 'ende' && gesehen.at(-1).art === 'ende');
-  check('F: der Stapel wird dabei jedes Mal neu gemischt', s.stand.spiel.stapel === null && s.stand.spiel.n === 2);
+  // Ein Stapel mit 56 Karten, leer gespielt und erst dann neu gemischt (Tobi, 31.12.2026: „es soll in jedem Modus ein
+  // Stapel leer gespielt werden“). Zu jedem Bild steht dabei, was in dem Moment noch darin lag.
+  const gezogen = gesehen.filter((b) => b.art === 'karte').map((b) => STAPEL.findIndex((k) => k.id === b.karte));
+  let soll = vollerStapel(), passt = kartenZahl(gesehen[0].stapel) === 56;
+  for (const b of gesehen) {
+    if (b.art === 'karte') { if (kartenZahl(soll) === 0) soll = vollerStapel(); soll[STAPEL.findIndex((k) => k.id === b.karte)]--; }
+    if (b.stapel.join() !== soll.join()) passt = false;
+  }
+  check('F: auch gegen Bots wird ein Stapel leer gespielt', passt && Math.min(...soll) >= 0 && s.stand.spiel.stapel.join() === soll.join() && kartenZahl(soll) === (560 - gezogen.length) % 56, { gezogen: gezogen.length, rest: soll });
   check('F: der Stand ist gespeichert', JSON.parse(gespeichert).stand.phase === 'ende');
   const s2 = new TrainingSitzung({ ich: { id: 'pich000000000000', name: 'Tobi' }, speicher });
   let sprung = 0;
@@ -318,6 +327,16 @@ const nummernOk = (h) => h.gesehen.every((b, i) => i === 0 || b.nr === h.gesehen
   s2.start();
   gleich('F: nach dem Neuladen derselbe Stand', s2.stand, s.stand);
   s2.neuesSpiel();
+  check('F: das neue Spiel hat einen vollen Stapel', s2.stand.spiel.stapel.join() === vollerStapel().join());
+  // Ein Spiel, das mit t10 angefangen wurde, hat noch keinen Stapel: Es bekommt einen frischen und geht weiter.
+  const alt = JSON.parse(gespeichert);
+  for (const kaputt of [null, [5, 5], [5, 5, 5, 5, 5, 5, 11, 5, 5, 5, 1], [5, 5, 5, 5, 5, 5, -1, 5, 5, 5, 1], 'x']) {
+    alt.stand.spiel.stapel = kaputt; alt.stand.spiel.stand = [300, 450]; gespeichert = JSON.stringify(alt);
+    const s3 = new TrainingSitzung({ ich: { id: 'pich000000000000', name: 'Tobi' }, speicher });
+    s3.start();
+    check(`F: ein Spiel ohne richtigen Stapel (${JSON.stringify(kaputt)}) bekommt einen vollen`, s3.stand.spiel.stapel.join() === vollerStapel().join() && s3.stand.spiel.stand.join() === '300,450');
+    s3.ende();
+  }
   check('F: neues Spiel – der andere fängt an', s2.stand.spiel.starter === 1 - s.stand.spiel.starter && s2.stand.phase === 'spiel' && sprung === 2);
   s.ende(); s2.ende();
 }

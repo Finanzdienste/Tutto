@@ -320,6 +320,7 @@ input[type="text"]::placeholder{color:var(--leise);opacity:.85}
 }
 
 /* ---------- Coach (gegen einen Bot, nur bei Tobi) ---------- */
+.stapelzeile{font-size:.875rem;line-height:1.4;color:var(--leise);padding:0 .25rem;font-variant-numeric:tabular-nums} .stapelzeile b{color:var(--tinte)}
 .coach{background:var(--flaeche);border-radius:20px;box-shadow:0 3px 0 var(--linie);margin-bottom:3px;padding:.75rem 1rem 1rem;display:flex;flex-direction:column;gap:.5rem}
 .coach.neu{animation:aufblitzen .7s}
 @keyframes aufblitzen{0%{box-shadow:0 3px 0 var(--linie),0 0 0 3px currentColor}100%{box-shadow:0 3px 0 var(--linie),0 0 0 3px transparent}}

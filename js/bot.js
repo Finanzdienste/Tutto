@@ -2,8 +2,8 @@
  * Der Bot, in drei Stufen (Tobi, 30.12.2026: „man soll natürlich auch gegen bots auf verschiedener
  * schwierigkeitsstufe usw spielen können“).
  *
- * Schwer spielt nach der Rechnung des Solvers.
- *   Zu zweit und mit „jedes Mal neu gemischt“ (so läuft das Spiel allein) ist das exakt die beste Spielweise.
+ * Schwer spielt nach der Rechnung des Solvers und zählt die Karten mit: Was noch im Stapel liegt, zählt (seit t11,
+ * README „Der echte Stapel“). Zu zweit fehlt zur besten Spielweise kein Hundertstel Prozentpunkt je Partie.
  *   Am Tisch mit mehr Plätzen gibt es keine fertige Tabelle – dort rechnet der Bot so, als spielte er nur
  *   gegen den Stärksten der anderen:
  *    - Solange niemand 6.000 hat, zählt die Gewinnchance aus der Tabelle für zwei gegen den höchsten
@@ -21,16 +21,15 @@
  *   Mittel  g = 1,8   gewinnt gegen Schwer etwa vier von zehn Partien
  *   Leicht  g = 3     gewinnt gegen Schwer etwa jede vierte
  * Am Ziel rechnen alle richtig: im letzten Zug und sobald Aufhören 6.000 Punkte brächte, entscheidet auch
- * Leicht nach der Gewinnchance – niemand würfelt weiter, wenn er gerade gewonnen hat.
+ * Leicht nach der Gewinnchance – niemand würfelt weiter, wenn er gerade gewonnen hat. Karten zählen die beiden nicht.
  *
  * Bei der Straße legen Leicht und Mittel alle neuen Zahlen zur Seite, so wie es fast jeder am Tisch tut (seit t9).
  * Die Rechnung sagt etwas anderes: Einer reicht, und mit mehr Würfeln trifft man eher die nächste fehlende Zahl – so
  * klappt die Straße in 19,7 % der Fälle, mit „immer alle“ in 16,3 %. Schwer spielt sie weiter so. Bis t8 taten es alle
  * drei, und am Tisch sah das wie ein Fehler aus (README „Feuerwerk und Straße“).
  */
-import { SCHLUSS } from './daten.js';
-import { ZIEL, EXTRA, STUFEN, SCHLUSS_MAX, I_MAX, zugRechnung, gewinnchance } from './logik.js';
-import { lageAus, botWahl, moeglichkeiten, besteMoeglichkeit, positionenDer } from './coach.js';
+import { ZIEL, EXTRA, STUFEN, I_MAX, zugRechnung, rechneZug, nachZug } from './logik.js';
+import { lageAus, kartenNr, botWahl, moeglichkeiten, besteMoeglichkeit, positionenDer } from './coach.js';
 import { folgende, istLetzterZug, zieheKarte, entscheide, allesGueltige, ZIEL_PUNKTE } from './spiel.js';
 
 /** Wie gern eine Stufe zockt (siehe oben). Schwer steht nicht darin: Es rechnet mit der Gewinnchance. */
@@ -66,56 +65,46 @@ function stufen(stand, ich) {
   return liste;
 }
 
-/** Chance, einen Rückstand von d (50er-Schritte, nie negativ) im letzten Zug noch aufzuholen. */
-const holtAuf = (d) => (d > SCHLUSS_MAX ? 0 : SCHLUSS[d]);
-
 /**
  * Die Zug-Rechnung für ich beim Stand stand (50er-Schritte).
  * nach: die Plätze, die in dieser Runde noch nach ihm würfeln. schluss: Es ist sein letzter Zug.
+ * stapel, karte: was noch im Stapel liegt und die Nummer der Karte auf dem Tisch (js/logik.js, stapelRechnung);
+ * ohne Stapel kommt jede Karte aus allen 56.
  */
-export function mehrRechnung(stand, ich, nach, schluss) {
+export function mehrRechnung(stand, ich, nach, schluss, stapel, karte) {
   const L = stufen(stand, ich);
   const a = stand[ich], mmax = L.length;
   const nxt = L.map((x, m) => (m + 1 < mmax ? m + 1 : m));
   const pos = nach.length > 0 ? 0 : 1;
   const hoechster = (st) => st.reduce((b, p, j) => (j !== ich && p > b ? p : b), 0);
   // Keiner der Plätze nach mir überholt den Stand T noch.
-  const haelt = (st, T) => nach.reduce((w, j) => w * (1 - holtAuf(Math.max(0, T - st[j]))), 1);
-  let I;
-  const pleite = [], stopp = [];
-  if (schluss) {
-    const d = hoechster(L[0]) - a;
-    I = Math.max(1, Math.min(Math.max(d, 0) + 1 + (nach.length ? EXTRA : 0), I_MAX));
-    for (const st of L) {
-      const b = hoechster(st);
-      const wert = (T) => (T < b ? 0 : (T === b ? 0.5 : 1) * haelt(st, T));
-      const arr = new Float64Array(I + 1);
-      for (let i = 0; i <= I; i++) arr[i] = wert(a + i);
-      pleite.push(arr[0]); stopp.push(arr);
-    }
-  } else {
-    I = Math.min(ZIEL - a + EXTRA, I_MAX);
-    for (const st of L) {
-      const b = hoechster(st);
-      const arr = new Float64Array(I + 1);
+  const haelt = (danach, st, T) => nach.reduce((w, j) => w * (1 - danach.schluss(Math.max(0, T - st[j]))), 1);
+  const d = Math.max(hoechster(L[0]) - a, 0);
+  const I = schluss ? Math.max(1, Math.min(d + 1 + (nach.length ? EXTRA : 0), I_MAX)) : Math.min(ZIEL - a + EXTRA, I_MAX);
+  const enden = (rest) => {
+    const danach = nachZug(rest, stand.length);
+    return L.map((st) => {
+      const b = hoechster(st), arr = new Float64Array(I + 1);
       for (let i = 0; i <= I; i++) {
         const T = a + i;
-        if (T >= ZIEL) arr[i] = pos === 1 ? 1 : haelt(st, T);
-        else arr[i] = 1 - gewinnchance(b, T, 1 - pos);
+        if (schluss) arr[i] = T < b ? 0 : (T === b ? 0.5 : 1) * haelt(danach, st, T);
+        else if (T >= ZIEL) arr[i] = pos === 1 ? 1 : haelt(danach, st, T);
+        else arr[i] = 1 - danach.chance(b, T, 1 - pos);
       }
-      pleite.push(arr[0]); stopp.push(arr);
-    }
-  }
-  return zugRechnung({ I, mmax, nxt, pleite, stopp, sieg: 1 });
+      return arr;
+    });
+  };
+  return rechneZug({ I, mmax, nxt, sieg: 1, stapel: stapel || null, karte: karte === undefined ? -1 : karte, enden });
 }
 
-/** Ein Bot mit eigenem Zwischenspeicher: Die Rechnung gilt, solange sich die Stände nicht ändern. */
+/** Ein Bot mit eigenem Zwischenspeicher: Die Rechnung gilt, bis sich die Stände ändern oder eine neue Karte kommt. */
 export function neuerBot() {
   let key = '', dp = null;
-  const rechnung = (s) => {
-    const nach = folgende(s);
-    const k = s.stand.join(',') + '|' + s.dran + '|' + nach.length + '|' + (istLetzterZug(s) ? 1 : 0);
-    if (k !== key) { dp = mehrRechnung(s.stand.map((p) => p / 50), s.dran, nach, istLetzterZug(s)); key = k; }
+  /** zaehlt: Der Bot weiß, welche Karten schon weg sind. */
+  const rechnung = (s, zaehlt = true) => {
+    const nach = folgende(s), stapel = zaehlt ? s.stapel : null, karte = kartenNr(s.zug.karte);
+    const k = [s.stand.join(','), s.dran, nach.length, istLetzterZug(s) ? 1 : 0, stapel ? `${stapel.join(',')}/${karte}` : ''].join('|');
+    if (k !== key) { dp = mehrRechnung(s.stand.map((p) => p / 50), s.dran, nach, istLetzterZug(s), stapel, karte); key = k; }
     return dp;
   };
   /** Was der Bot der Stufe stufe ('leicht' | 'mittel' | alles andere: schwer) in der Lage s tut. */
@@ -136,7 +125,7 @@ export function neuerBot() {
         return { positionen: positionenDer(lage, o), aktion: o.aktion, moeglichkeit: o };
       }
     }
-    return botWahl(lage, rechnung(s));
+    return botWahl(lage, rechnung(s, !g));
   };
   return {
     rechnung,

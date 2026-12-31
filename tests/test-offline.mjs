@@ -110,8 +110,8 @@ await zurStartseite();
 await s.goto(`${URL_APP}#training`);
 await s.waitForFunction(() => !document.getElementById('s-spiel').hidden);
 check('ohne Netz: Der Kurzbefehl …/#training führt zum Spiel gegen den Bot', await imTraining(s) && !s.url().includes('#'));
-await s.click('#menue-knopf');
-await s.click('#menue-start');
+await s.waitForTimeout(300);                          // Ist es zu Ende, liegt auch hier das Ergebnis darüber (in einem von zwanzig Läufen).
+await zurStartseite();
 await s.click('#tisch-neu');
 await s.waitForSelector('#start-meldung:not([hidden])');
 check('ein Online-Tisch sagt ohne Netz, dass er Internet braucht', /Keine Verbindung/.test(await text(s, '#start-meldung')) && /gegen Bots auch ohne/.test(await text(s, '#start-meldung')) && await s.locator('#s-start').isVisible());

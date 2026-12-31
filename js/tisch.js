@@ -65,15 +65,15 @@ export function neuerTisch(ich) {
 }
 
 /**
- * Der Tisch fürs Spiel allein: du und ein bis drei Bots der Stufe stufe. Die Karte wird jedes Mal aus allen
- * 56 gezogen (so rechnet der Solver, README „Der Solver“). Ein Bot allein heißt einfach „Bot“.
+ * Der Tisch fürs Spiel allein: du und ein bis drei Bots der Stufe stufe, mit demselben Stapel wie am Online-Tisch
+ * (seit t11, README „Der echte Stapel“). Ein Bot allein heißt einfach „Bot“.
  */
 export function trainingsTisch(ich, starter, stufe = 'schwer', bots = 1) {
   const n = Math.min(3, Math.max(1, Math.trunc(bots) || 1));
   const st = BOT_STUFEN.includes(stufe) ? stufe : 'schwer';
   const plaetze = [{ id: ich.id, name: 'Du', art: 'mensch', chef: true }];
   for (let i = 0; i < n; i++) plaetze.push({ id: `b${i + 1}`, name: n === 1 ? 'Bot' : BOT_NAMEN[i], art: 'bot', stufe: st });
-  const stand = { f: FORMAT, phase: 'spiel', plaetze, spiel: neuesSpiel(n + 1, Math.min(starter, n), false), partie: 1 };
+  const stand = { f: FORMAT, phase: 'spiel', plaetze, spiel: neuesSpiel(n + 1, Math.min(starter, n)), partie: 1 };
   return { stand, bilder: [startBild(stand.spiel)] };
 }
 

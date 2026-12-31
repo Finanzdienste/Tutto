@@ -1,18 +1,22 @@
 // =====================================================================
 // Der Coach: bewertet jede Möglichkeit einer Lage mit der Zug-Rechnung, sucht die beste
 // und begründet, warum eine andere Wahl schlechter war. Der Bot spielt nach derselben Rechnung.
+// Er zählt mit: Es kommt darauf an, welche Karten noch im Stapel liegen (lage.stapel; null: jede Karte aus allen 56).
 // =====================================================================
 
 import {
   KARTEN_NR, BONUS_SCHRITTE, NIETE_P, TUTTO_CHANCE, STRASSE_CHANCE,
-  alleAuswahlen, auswahlen, neueZahlen, positionenFuer, uWert, punkteRechnung,
+  STAPEL, alleAuswahlen, auswahlen, neueZahlen, positionenFuer, uWert, spielRechnung, punkteRechnung, kartenZahl,
 } from './logik.js';
 
 // Eine Lage, in der etwas zu entscheiden ist.
 export function lageAus(s) {
   const z = s.zug;
-  return {karte: z.karte, punkte: z.punkte, wurf: z.wurf.slice(), liegt: z.liegt.slice(), klee: z.klee};
+  return {karte: z.karte, punkte: z.punkte, wurf: z.wurf.slice(), liegt: z.liegt.slice(), klee: z.klee, stapel: s.stapel ? s.stapel.slice() : null};
 }
+
+/** Die Nummer, unter der die Rechnung die Karte auf dem Tisch kennt: 0 bis 5 für Bonus und ×2, sonst -1. */
+export const kartenNr = (karte) => (karte in KARTEN_NR ? KARTEN_NR[karte] : -1);
 
 // Alle Möglichkeiten der Lage mit ihrem Wert. dp: Zug-Rechnung für den aktuellen Stand (es gilt Stufe 0).
 // Jede Möglichkeit: welche Würfel (k, pts, einser, fuenfer, dr oder bei der Straße anzahl neuer Zahlen),
@@ -167,8 +171,8 @@ export function beschreibung(lage, o, zahlen) {
 }
 
 // Was eine Möglichkeit im Schnitt an Punkten für diesen Zug bringt (ohne Blick auf den Spielstand).
-export function punkteWert(lage, o) {
-  const ev = punkteRechnung();
+// ev: die Punkte-Rechnung zu dieser Lage, wenn sie schon da ist.
+export function punkteWert(lage, o, ev = punkteRechnung(lage.stapel, kartenNr(lage.karte))) {
   const j = o.stand / 50;
   if (o.aktion === "stopp" || j > ev.I) return o.stand;
   if (o.aktion === "karte") return ev.NEU[0][j];
@@ -178,12 +182,14 @@ export function punkteWert(lage, o) {
 
 // ---------- Bewerten ----------
 
-export const GLEICH_GUT = 5e-5;       // darunter gelten zwei Möglichkeiten als gleich gut (feiner ist die Tabelle nicht)
+// Darunter gelten zwei Möglichkeiten als gleich gut: Feiner ist die Rechnung nicht (README „Der echte Stapel“).
+export const GLEICH_GUT = 5e-5;            // jede Karte aus allen 56: die Tabelle ist genau
+export const GLEICH_GUT_STAPEL = 1e-3;     // echter Stapel: Die Verluste stimmen auf knapp ein Zehntel Prozentpunkt
 
 // Bewertet eine Entscheidung. kontext: {a, b} Stände in Punkten (du, Gegner), pos, schluss.
 // wahl: geprüfte Auswahl {k, pts, zahlen?}; aktion: was danach gewählt wurde.
 export function bewerte(lage, dp, kontext, wahl, aktion) {
-  const liste = moeglichkeiten(lage, dp);
+  const liste = moeglichkeiten(lage, dp), gleich = lage.stapel ? GLEICH_GUT_STAPEL : GLEICH_GUT;
   const B = besteMoeglichkeit(liste);
   const C = findeMoeglichkeit(liste, lage.karte, wahl, aktion);
   let verlust, geschaetzt = false;
@@ -191,14 +197,23 @@ export function bewerte(lage, dp, kontext, wahl, aktion) {
   else verlust = Math.max(0, B.wert - C.wert);
   const selbe = C.k === B.k && C.pts === B.pts && C.aktion === B.aktion;
   let urteil;
-  if (verlust <= GLEICH_GUT) urteil = selbe ? "optimal" : "gleich";
+  if (verlust <= gleich) urteil = selbe ? "optimal" : "gleich";
   else if (verlust < 0.0025) urteil = "ungenau";
   else if (verlust < 0.015) urteil = "fehler";
   else urteil = "grob";
   const e = {lage: lage, kontext: kontext, liste: liste, gewaehlt: C, beste: B, verlust: verlust, geschaetzt: geschaetzt,
-    urteil: urteil, einzig: liste.length === 1, zahlen: wahl.zahlen || null};
+    urteil: urteil, einzig: liste.length === 1, zahlen: wahl.zahlen || null, nurStapel: false};
+  if (lage.stapel && urteil !== "optimal" && urteil !== "gleich") e.nurStapel = mitVollemStapelRichtig(e);
   e.text = begruende(e);
   return e;
+}
+
+// Wäre dieselbe Wahl mit einem vollen Stapel richtig gewesen? Dann liegt es nur an den Karten, die schon weg sind.
+function mitVollemStapelRichtig(e) {
+  const K = e.kontext, C = e.gewaehlt;
+  const liste = moeglichkeiten(e.lage, spielRechnung(K.a / 50, K.b / 50, K.pos, K.schluss));
+  const da = liste.find((o) => o.aktion === C.aktion && o.k === C.k && o.pts === C.pts), best = besteMoeglichkeit(liste);
+  return !!da && da.wert !== null && best.wert - da.wert <= GLEICH_GUT_STAPEL;
 }
 
 // ---------- Begründen ----------
@@ -227,6 +242,9 @@ export function spielstandSatz(e, evC, evB) {
   return schnitt + "Beim Stand " + zahlDE(a) + " zu " + zahlDE(b) + " bringt die andere Möglichkeit trotzdem die etwas höhere Gewinnchance.";
 }
 
+// Wenn nur die Karten den Ausschlag geben, die schon weg sind (mitVollemStapelRichtig).
+const STAPEL_SATZ = "Den Ausschlag gibt, was noch im Stapel liegt: Mit allen 56 Karten wäre deine Wahl richtig gewesen.";
+
 // Lagen, in denen der Spielstand alles entscheidet: letzter Zug oder sofortiger Sieg. Sonst null.
 export function entscheidenderSatz(e) {
   const K = e.kontext, C = e.gewaehlt, B = e.beste, a = K.a, b = K.b;
@@ -249,15 +267,26 @@ export function entscheidenderSatz(e) {
   return null;
 }
 
+// Wie viele Stop-Karten noch kommen können. dazu: was außerdem schiefgehen kann.
+export function stopSatz(stapel, dazu) {
+  const n = stapel ? kartenZahl(stapel) : 56;
+  if (n === 1) return "Im Stapel liegt nur noch eine Karte: " + KARTEN_NAME[STAPEL[stapel.findIndex((x) => x > 0)].id] + ".";
+  const stop = stapel && n ? stapel[STAPEL.findIndex((k) => k.id === "stop")] : 10;
+  let t = n === 0 ? "Der Stapel ist leer und wird neu gemischt: Von allen 56 Karten sind 10 Stop"
+    : "Von den " + n + " Karten" + (stapel ? " im Stapel " : " ") + (stop === 0 ? "ist keine mehr Stop" : (stop === 1 ? "ist eine Stop" : "sind " + stop + " Stop"));
+  if (stop > 0) t += " (" + prozent0(stop / (n || 56)) + ")";
+  return t + ", " + dazu + ".";
+}
+
 // Aufhören oder neue Karte nach einem Tutto.
 export function grundTutto(e, evC, evB, evPasst) {
   const C = e.gewaehlt, B = e.beste, s = [];
   if (C.aktion === "stopp" && B.aktion === "karte") {
     s.push("Mit " + zahlDE(C.stand) + " Punkten im Zug lohnt sich noch eine neue Karte.");
-    if (evPasst) s.push("Im Schnitt werden daraus " + zahlDE(evB) + " Punkte. Das Risiko dabei: 10 der 56 Karten sind Stop-Karten (18\u00a0%), dazu kommt eine mögliche Niete.");
+    if (evPasst) s.push("Im Schnitt werden daraus " + zahlDE(evB) + " Punkte.", stopSatz(e.lage.stapel, "dazu kommt eine mögliche Niete"));
   } else if (C.aktion === "karte" && B.aktion === "stopp") {
     s.push("Mit " + zahlDE(C.stand) + " Punkten im Zug ist eine neue Karte zu riskant.");
-    if (evPasst) s.push("10 der 56 Karten sind Stop-Karten (18\u00a0%), dazu kommt das Würfelrisiko. Im Schnitt bleiben dir " + zahlDE(evC) + " Punkte, sicher wären " + zahlDE(B.stand) + " gewesen.");
+    if (evPasst) s.push(stopSatz(e.lage.stapel, "dazu kommt das Würfelrisiko"), "Im Schnitt bleiben dir " + zahlDE(evC) + " Punkte, sicher wären " + zahlDE(B.stand) + " gewesen.");
   }
   return s;
 }
@@ -287,7 +316,8 @@ export function begruende(e) {
   let evC = null, evB = null, evPasst = true;
   const punkte = L.karte in KARTEN_NR;
   if (punkte || (C.tutto && B.tutto)) {
-    evC = punkteWert(L, C); evB = punkteWert(L, B);
+    const ev = punkteRechnung(L.stapel, kartenNr(L.karte));
+    evC = punkteWert(L, C, ev); evB = punkteWert(L, B, ev);
     evPasst = evC !== null && evB !== null && evB > evC + 0.5;
   }
 
@@ -307,7 +337,8 @@ export function begruende(e) {
       s.push("Bei dieser Karte zählt nur, ob du alle Würfel wegbekommst.");
       s.push("Mit " + mitWuerfeln(B.rest) + " im nächsten Wurf klappt das Tutto in " + prozent1(TUTTO_CHANCE[B.rest]) + " der Fälle, mit " + mitWuerfeln(C.rest) + " nur in " + prozent1(TUTTO_CHANCE[C.rest]) + ".");
     }
-    if (C.tutto && B.tutto && !evPasst && !klar) s.push(spielstandSatz(e, evC, evB));
+    if (C.tutto && B.tutto && !evPasst && !klar) s.push(e.nurStapel ? STAPEL_SATZ : spielstandSatz(e, evC, evB));
+    else if (e.nurStapel) s.push(STAPEL_SATZ);
     text.grund = s.join(" ");
     return text;
   }
@@ -354,7 +385,8 @@ export function begruende(e) {
     s.push("Wenn du aufhörst, zählen nur noch die Punkte. Alles zusammen (" + auswahlText(L, B, null) + ") hätte " + zahlDE(B.stand) + " statt " + zahlDE(C.stand) + " Punkte gebracht.");
     brauchtStand = false;
   }
-  if (brauchtStand) s.push(spielstandSatz(e, evC, evB));
+  if (e.nurStapel) s.push(STAPEL_SATZ);
+  else if (brauchtStand) s.push(spielstandSatz(e, evC, evB));
   if (e.geschaetzt) s.push("Du warst schon so weit vorn, dass jeder weitere Wurf nur noch schaden konnte.");
   text.grund = s.join(" ");
   return text;

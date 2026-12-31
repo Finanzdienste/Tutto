@@ -19,9 +19,9 @@
  * hält den Ablauf auf, und wer Bewegung abgestellt hat, sieht nur die Ergebnisse.
  */
 import { $, TEST, wuerfelSVG, augen, oeffne, schliesse, toast, beiBlatt, blattOffen, beimZumachen, ruhig, rolleAugen, avatar } from './dom.js';
-import { spielRechnung, pruefeAuswahl } from './logik.js';
+import { STAPEL, spielRechnung, pruefeAuswahl, kartenZahl } from './logik.js';
 import { bildVon, istBonus, pruefeWahl, erlaubteAktionen, allesGueltige, rechenLage, raenge } from './spiel.js';
-import { lageAus, bewerte, positionenDer, zahlDE, mitWuerfeln, reiheText, auswahlText, punkteText, KARTEN_NAME } from './coach.js';
+import { lageAus, kartenNr, bewerte, positionenDer, zahlDE, mitWuerfeln, reiheText, auswahlText, punkteText, KARTEN_NAME } from './coach.js';
 import { istAutomatisch, chefPlatz, stufeVon, STUFEN_NAME } from './tisch.js';
 import { SCHRITTE, SCHRITTE_ZAHL } from './tutorial.js';
 
@@ -488,9 +488,12 @@ function zeichne() {
   if (!S || !S.stand || !sicht.b) return;
   renderKopf(); renderBand(); renderTafel(); renderTisch(); renderWuerfel(); renderKnoepfe();
   const c = mitCoach();
+  const stapel = c && !sicht.b.ende ? stapelBei(sicht.b) : null;
   $('coach').hidden = !c;
+  $('stapelzeile').hidden = !stapel;
+  if (stapel) $('stapelzeile').innerHTML = stapelHTML(stapel);
   $('s-spiel').classList.toggle('mit-coach', c);
-  $('spiel-fuss').textContent = c ? `Der Coach rechnet mit einem Solver für zwei Spieler${mitChance() ? '' : ' – so, als spielte der Bot perfekt'}. Am Online-Tisch gibt es ihn nicht.` : '';
+  $('spiel-fuss').textContent = c ? `Der Coach zählt die Karten mit und rechnet mit einem Solver für zwei Spieler${mitChance() ? '' : ' – so, als spielte der Bot perfekt'}. Am Online-Tisch gibt es ihn nicht.` : '';
   if (c) renderCoach();
   renderTutor();
 }
@@ -504,11 +507,14 @@ function setze(b, mehr) {
 
 const vibriere = () => zucke(140);
 
-/** Training: meine Gewinnchance zu Beginn des Zugs, aus der Tabelle des Solvers. */
+/** Was bei diesem Bild noch im Stapel lag. */
+const stapelBei = (b) => b.stapel || (S.stand.spiel && S.stand.spiel.stapel) || null;
+
+/** Training: meine Gewinnchance zu Beginn des Zugs, mit den Karten, die noch im Stapel liegen. */
 function rechneChance(b) {
   if (!coach) return;
   const a = b.stand[b.platz] / 50, g = b.stand[1 - b.platz] / 50;
-  const w = spielRechnung(a, g, b.platz === b.starter ? 0 : 1, b.ziel >= 0).NEU[0][0];
+  const w = spielRechnung(a, g, b.platz === b.starter ? 0 : 1, b.ziel >= 0, stapelBei(b)).NEU[0][0];
   coach.chance = b.platz === 0 ? w : 1 - w;
 }
 
@@ -809,8 +815,8 @@ function kurzText(o, getan) {
 function bewerteEntscheidung(sp, wahl, aktion, positionen) {
   const lage = lageAus(sp), l = rechenLage(sp);
   const K = { a: sp.stand[sp.dran], b: sp.stand[1 - sp.dran], pos: l.pos, schluss: l.schluss };
-  const key = `${l.a}|${l.b}|${l.pos}|${l.schluss ? 1 : 0}`;
-  if (key !== dpKey) { dp = spielRechnung(l.a, l.b, l.pos, l.schluss); dpKey = key; }
+  const karte = kartenNr(lage.karte), key = [l.a, l.b, l.pos, l.schluss ? 1 : 0, lage.stapel, karte].join('|');
+  if (key !== dpKey) { dp = spielRechnung(l.a, l.b, l.pos, l.schluss, lage.stapel, karte); dpKey = key; }
   const e = bewerte(lage, dp, K, wahl, aktion);
   if (e.einzig) return;
   coach.verlauf.push({
@@ -833,6 +839,16 @@ function partieZahlen() {
   let n = 0, gut = 0, verlust = 0;
   for (const r of coach.verlauf) { n++; if (!istFehler(r)) gut++; verlust += r.verlust; }
   return { n, gut, verlust };
+}
+
+/** Was noch im Stapel liegt – damit man mitzählen kann, was der Coach mitzählt. */
+function stapelHTML(stapel) {
+  const n = kartenZahl(stapel), je = {};
+  if (n === 0) return 'Der <b>Stapel</b> ist leer. Vor der nächsten Karte wird neu gemischt.';
+  STAPEL.forEach((k, i) => { const art = istBonus(k.id) ? 'Bonus' : KARTEN_NAME[k.id]; je[art] = (je[art] || 0) + stapel[i]; });
+  const stop = je.Stop, rest = Object.keys(je).filter((art) => art !== 'Stop' && je[art] > 0);
+  if (n === 1) return `Im <b>Stapel</b> liegt nur noch eine Karte: ${stop ? 'Stop' : rest[0]}.`;
+  return `Noch <b>${n} Karten</b> im Stapel, <b>${stop === 0 ? 'kein Stop' : `${stop} Stop`}</b>${stop === 0 ? '' : ` (${Math.round(100 * stop / n)}\u00a0%, sonst 18\u00a0%)`}${rest.length ? `, ${rest.map((art) => `${je[art]}\u00a0${art}`).join(', ')}` : ''}.`;
 }
 
 function renderCoach() {

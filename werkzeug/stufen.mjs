@@ -1,6 +1,6 @@
 /*
  * Wie stark sind die Stufen der Bots? Lässt je Stufe n Partien zu zweit gegen den Bot „Schwer“ spielen
- * (jedes Mal neu gemischt, wer anfängt, wechselt) und sagt, wie viele die Stufe gewinnt.
+ * (mit echtem Stapel, wer anfängt, wechselt) und sagt, wie viele die Stufe gewinnt.
  *
  *   node werkzeug/stufen.mjs 2000            beide Stufen, je 2000 Partien (etwa eine Viertelstunde)
  *   node werkzeug/stufen.mjs 2000 leicht     nur eine
@@ -29,7 +29,7 @@ function wahl(s, wer) {
 }
 
 function partie(spieler, starter) {
-  const s = neuesSpiel(2, starter, false);
+  const s = neuesSpiel(2, starter);
   const bilder = [];
   while (!s.ende) {
     const platz = s.dran, nr = s.zugNr;

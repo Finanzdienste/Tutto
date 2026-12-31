@@ -26,6 +26,7 @@
  */
 import { tu, lage, trainingsTisch, neuerTisch, platzVon, chefPlatz, Regelfehler, FORMAT, BOT_STUFEN, stufeVon } from './tisch.js';
 import { neuerBot } from './bot.js';
+import { STAPEL, vollerStapel, ohneKarte } from './logik.js';
 import { Netzfehler, Serverfehler, zufallsText } from './netz.js';
 
 /** Ab so vielen Sekunden ohne Lebenszeichen gilt jemand als nicht da. */
@@ -51,12 +52,27 @@ class Basis {
 
 // ---------- Training ----------
 
+const istStapel = (x) => Array.isArray(x) && x.length === STAPEL.length && x.every((n, i) => Number.isInteger(n) && n >= 0 && n <= STAPEL[i].anzahl);
+
 /** Ein gemerktes Spiel allein, das sich weiterspielen lässt: du auf Platz 0, dahinter ein bis drei Bots. */
 export function istTrainingsStand(st) {
   if (!st || st.f !== FORMAT || !Array.isArray(st.plaetze) || !st.spiel || !Array.isArray(st.spiel.stand)) return false;
   const n = st.plaetze.length;
   return n >= 2 && n <= 4 && st.spiel.n === n && st.spiel.stand.length === n
     && st.plaetze[0].art === 'mensch' && st.plaetze.slice(1).every((p) => p && p.art === 'bot');
+}
+
+/**
+ * Schreibt zu jedem Bild, was in dem Moment noch im Stapel lag – der Coach zeigt es an und rechnet damit. stapel: der
+ * Stapel vor dem ersten Bild. Am Online-Tisch wandern die Bilder über den Server, dort steht es nicht dabei.
+ */
+function stapelDazu(bilder, stapel) {
+  let rest = stapel;
+  for (const b of bilder) {
+    if (b.art === 'karte' && rest) rest = ohneKarte(rest, STAPEL.findIndex((k) => k.id === b.karte));
+    b.stapel = rest;
+  }
+  return bilder;
 }
 
 export class TrainingSitzung extends Basis {
@@ -94,6 +110,8 @@ export class TrainingSitzung extends Basis {
       this.stand.plaetze[0].id = this.ich.id;
       // Ein Spiel von vor t10 hat noch keine Nummer. Ist es schon vorbei, steckt es in der alten Bilanz: nicht noch einmal zählen.
       if (!this.stand.nr) this.stand.nr = this.stand.phase === 'ende' ? 'alt' : zufallsText(8);
+      // Bis t10 kam gegen Bots jede Karte aus allen 56. Ein angefangenes Spiel bekommt einen frisch gemischten Stapel.
+      if (!istStapel(this.stand.spiel.stapel)) this.stand.spiel.stapel = vollerStapel();
       this.naechsterStarter = Number.isInteger(d.naechsterStarter) && d.naechsterStarter >= 0 ? d.naechsterStarter : 0;
       this.melde('stand');
       this.melde('sprung');
@@ -113,15 +131,16 @@ export class TrainingSitzung extends Basis {
     this.merke();
     this.melde('stand');
     this.melde('sprung');
-    this.melde('bilder', bilder, { eigen: false });
+    this.melde('bilder', stapelDazu(bilder, stand.spiel.stapel), { eigen: false });
   }
 
   async tu(a) {
+    const stapel = this.stand.spiel.stapel;
     const erg = tu(this.stand, a, { ich: this.ich.id, bot: this.bot, vorgabe: this.vorgabe });
     this.stand = erg.stand;
     this.merke();
     this.melde('stand');
-    if (erg.bilder.length) this.melde('bilder', erg.bilder, { eigen: a.art !== 'botzug' });
+    if (erg.bilder.length) this.melde('bilder', stapelDazu(erg.bilder, stapel), { eigen: a.art !== 'botzug' });
     return { bilder: erg.bilder };
   }
 

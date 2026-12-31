@@ -195,12 +195,12 @@ import { neuesSpiel, zieheKarte, entscheide, setzeZufall, zufallsZahl, rechenLag
   }
   check(`jede Stufe wählt nur Erlaubtes (${lagen} Lagen)`, erlaubt && lagen > 500, lagen);
 
-  // Grob nachgemessen, mit festem Zufall: Schwer schlägt Leicht deutlich (genau: README „Bots“, 26 %).
+  // Grob nachgemessen, mit festem Zufall: Schwer schlägt Leicht deutlich (genau: README „Bots“).
   setzeZufall(fester(5));
   let siege = 0;
   const N = 60;
   for (let p = 0; p < N; p++) {
-    const s = neuesSpiel(2, p % 2, false);
+    const s = neuesSpiel(2, p % 2);
     const b = neuerBot();
     while (!s.ende) b.zug(s, [], undefined, s.dran === 0 ? 'leicht' : 'schwer');
     if (s.ende.sieger.includes(0)) siege += 1 / s.ende.sieger.length;

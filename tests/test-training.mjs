@@ -13,7 +13,7 @@ const server = await starteServer();
 const browser = await starteBrowser();
 
 /** Zufallswerte, die genau diese Karte bzw. diese Augen ergeben. */
-const K = (id) => { let n = 0; for (const k of STAPEL) { if (k.id === id) return (n + 0.5) / 56; n += k.anzahl; } throw new Error(id); };
+const K = (id) => { if (!STAPEL.some((k) => k.id === id)) throw new Error(id); return id; };      // js/spiel.js nimmt sie beim Namen
 const W = (...augen) => augen.map((a) => (a - 0.5) / 6);
 const gibVor = (seite, werte) => seite.evaluate((w) => { const q = w.slice(); window.__TUTTO_TEST.zufall(() => (q.length ? q.shift() : Math.random())); }, werte);
 /** Was der Coach zu dieser Entscheidung sagen muss. */
@@ -67,6 +67,9 @@ await gegenBots(s);
 await dranBin(s);
 check('Spieltisch: Karte 600, sechs Würfel, du bist dran', (await s.locator('#karte').getAttribute('data-art')) === 'bonus' && /600/.test(await text(s, '#karte')) && (await s.locator('#wurf .w').count()) === 6 && /Du bist dran/.test(await text(s, '#ansage')));
 check('gegen „Schwer“ steht die Gewinnchance in der Kopfzeile', /Chance \d+\s?%/.test(await text(s, '#ansage-runde')), await text(s, '#ansage-runde'));
+// Der Stapel (Tobi, 31.12.2026: „es soll in jedem Modus ein Stapel leer gespielt werden“): Der Coach zählt mit, und was er weiß, steht da.
+gleich('unter den Knöpfen steht, was noch im Stapel liegt', await text(s, '#stapelzeile'), 'Noch 55 Karten im Stapel, 10 Stop (18 %, sonst 18 %), 24 Bonus, 5 ×2, 5 Feuerwerk, 5 Plus/Minus, 5 Straße, 1 Kleeblatt.');
+check('… und in der Fußzeile, dass der Coach mitzählt', /^Der Coach zählt die Karten mit und rechnet mit einem Solver für zwei Spieler\. /.test(await text(s, '#spiel-fuss')));
 check('Coach wartet auf die erste Entscheidung', await s.locator('#coach').isVisible() && /erste Entscheidung/.test(await text(s, '#urteil-grund')));
 check('Knöpfe sind zu, solange nichts gewählt ist', await s.locator('#k-links').isDisabled() && await s.locator('#k-rechts').isDisabled());
 await wuerfel(s, 2).click();
@@ -86,6 +89,7 @@ check('150 Punkte aufgeschrieben', true);
 // ---------- Szene 2: ×2 mit Tutto ----------
 await dranBin(s);            // der Bot hatte eine Stop-Karte
 check('der Bot hatte Stop: wieder du, Runde 2', /Runde 2/.test(await text(s, '#ansage')));
+gleich('zwei Karten weiter: ein Stop und ein ×2 weniger im Stapel', await text(s, '#stapelzeile'), 'Noch 53 Karten im Stapel, 9 Stop (17 %, sonst 18 %), 24 Bonus, 4 ×2, 5 Feuerwerk, 5 Plus/Minus, 5 Straße, 1 Kleeblatt.');
 await s.click('#alle-knopf');
 check('Tutto erkannt: verdoppeln, aufhören oder neue Karte', /verdoppelt/.test(await text(s, '#wurf-hinweis')) && /3\.000 aufschreiben/.test(await text(s, '#k-links')) && /Neue Karte/.test(await text(s, '#k-rechts')));
 const soll2 = urteil({ karte: 'x2', wurf: [1, 1, 1, 5, 5, 5], pos: [0, 1, 2, 3, 4, 5], aktion: 'stopp', a: 150, b: 0 });
@@ -124,6 +128,7 @@ check('nichts ragt über den Rand', (await breite(s)) <= 360, await breite(s));
 // ---------- Neu laden: Spiel und Verlauf sind noch da ----------
 await s.reload();
 await dranBin(s);
+check('nach dem Neuladen liegt noch dasselbe im Stapel', /^Noch 49 Karten im Stapel, 7 Stop \(14 %, sonst 18 %\), 23 Bonus, 4 ×2, 5 Feuerwerk, 5 Plus\/Minus, 4 Straße, 1 Kleeblatt\.$/.test(await text(s, '#stapelzeile')), await text(s, '#stapelzeile'));
 check('nach dem Neuladen: derselbe Stand, derselbe Wurf, der Verlauf', (await text(s, '#tafel .spieler:first-child .punkte')) === '5.150' && (await s.locator('#wurf .w').count()) === 6 && /Verlauf \(4\)/.test(await text(s, '#verlauf-knopf')) && (await text(s, '#urteil-titel')) !== 'Coach');
 await s.click('#verlauf-knopf');
 check('Verlauf: vier Einträge mit Urteil', (await s.locator('#verlauf-liste li').count()) === 4 && (await text(s, '#ver-anzahl')) === '4');
@@ -209,7 +214,7 @@ await s.waitForFunction(() => document.querySelector('#tafel .spieler .punkte').
 await dranBin(s);
 check('drei Bots haben gewürfelt (dreimal Stop), dann bist du wieder dran', /Runde 2/.test(await text(s, '#ansage')) && (await text(s, '#tafel .spieler:last-child .punkte')) === '0');
 // Mit echten Pausen: Ein Tipp auf „Überspringen“ überspringt alle drei Bots, nicht nur den nächsten.
-await gibVor(s, [K('200'), ...W(1, 2, 2, 3, 3, 4), K('200'), ...W(1, 2, 2, 3, 3, 4), ...W(2, 3, 4, 6, 6), K('200'), ...W(1, 2, 2, 3, 3, 4), ...W(2, 3, 4, 6, 6), K('200'), ...W(1, 2, 2, 3, 3, 4), ...W(2, 3, 4, 6, 6), K('300'), ...W(5, 2, 2, 3, 3, 4)]);
+await gibVor(s, [K('200'), ...W(1, 2, 2, 3, 3, 4), ...W(2, 3, 4, 6, 6), K('200'), ...W(1, 2, 2, 3, 3, 4), ...W(2, 3, 4, 6, 6), K('200'), ...W(1, 2, 2, 3, 3, 4), ...W(2, 3, 4, 6, 6), K('300'), ...W(5, 2, 2, 3, 3, 4)]);
 await s.evaluate(() => { window.__TUTTO_TEST.tempo = 1; });
 await wuerfel(s, 0).click();
 await s.click('#k-links');
@@ -279,12 +284,12 @@ await a.click('#bots-knopf');
 check('… das Blatt „Gegen Bots“ auch nicht; vorausgewählt ist ein Bot auf Mittel', !/Coach/i.test(await sichtbarerText(a)) && (await gewaehlt(a)) === 'mittel,1');
 await a.click('#blatt-bots [data-zu]');
 await a.click('[data-blatt="blatt-regeln"]');
-check('… die Regeln auch nicht', !/Coach/i.test(await sichtbarerText(a)) && /Gegen Bots wird der Stapel vor jeder Karte neu gemischt\./.test(await text(a, '#blatt-regeln')));
+check('… die Regeln auch nicht', !/Coach/i.test(await sichtbarerText(a)) && /Er wird leer gespielt, am Tisch und gegen Bots, und erst dann neu gemischt\./.test(await text(a, '#blatt-regeln')));
 await a.click('#blatt-regeln [data-zu]');
 await gibVor(a, [K('600'), ...W(1, 5, 2, 2, 3, 4), K('stop'), K('300'), ...W(1, 1, 5, 3, 4, 6)]);
 await gegenBots(a, { stufe: 'schwer' });
 await dranBin(a);
-check('gegen „Schwer“ ohne Coach: kein Coach-Kasten, keine Gewinnchance, kein Hinweis unter dem Tisch', !(await a.locator('#coach').isVisible()) && !/Chance/.test(await text(a, '#ansage')) && (await text(a, '#spiel-fuss')) === '' && !/Coach/i.test(await sichtbarerText(a)));
+check('gegen „Schwer“ ohne Coach: kein Coach-Kasten, keine Gewinnchance, kein Hinweis unter dem Tisch', !(await a.locator('#coach').isVisible()) && !(await a.locator('#stapelzeile').isVisible()) && !/Chance/.test(await text(a, '#ansage')) && (await text(a, '#spiel-fuss')) === '' && !/Coach/i.test(await sichtbarerText(a)));
 await a.click('#alle-knopf');
 await a.click('#k-links');
 await dranBin(a);
