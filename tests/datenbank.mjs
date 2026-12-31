@@ -65,7 +65,13 @@ export async function neueDatenbank() {
     }
   });
 
-  return { db, sql, ruf, einspielen, FUNKTIONEN, zu: () => db.close() };
+  /**
+   * Nimmt das Kleeblatt aus dem Stapel der laufenden Partie. In einem von ein paar Hundert Läufen gewinnt sonst jemand
+   * damit, bevor alle einmal dran waren (so am 31.12.2026 in der CI) – die App macht dann alles richtig, der Test nicht.
+   */
+  const ohneKleeblatt = () => sql("update tutto_tisch set version = version + 1, stand = jsonb_set(stand, '{spiel,stapel,10}', '0') where stand ->> 'phase' = 'spiel'");
+
+  return { db, sql, ruf, einspielen, ohneKleeblatt, FUNKTIONEN, zu: () => db.close() };
 }
 
 /**

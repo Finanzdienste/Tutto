@@ -221,6 +221,7 @@ const nummernOk = (h) => h.gesehen.every((b, i) => i === 0 || b.nr === h.gesehen
   await tobi.s.tu({ art: 'bot' });
   await tobi.s.tu({ art: 'start' });
   await bis(() => kim.s.stand.phase === 'spiel', 5000, 'C Start');
+  await D.ohneKleeblatt();
   tobi.stoer.aus = true;                                 // Tobis Handy hat kein Netz mehr
   let offline = false;
   tobi.s.an('status', (st) => { if (st === 'offline') offline = true; });

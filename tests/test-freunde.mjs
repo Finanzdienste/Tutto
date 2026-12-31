@@ -138,6 +138,7 @@ await zu(T, 'blatt-einladen');
 await T.click('#lobby-start');
 for (const s of [T, K, J]) await s.waitForSelector('#s-spiel:not([hidden])');
 // Jeder muss einmal selbst gewürfelt haben, bevor es ans Ende geht.
+await D.ohneKleeblatt();
 await bis('alle haben gewürfelt', async () => { for (const s of [T, K, J]) await zug(s); return (await Promise.all([T, K, J].map((s) => s.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('tutto.statistik') || '{}').lauf || {}).length)))).every((n) => n === 1); }, 40000);
 await schnellZuEnde([tobi, kim, jo], [5950, 5950, 5950]);
 const erste = await Promise.all([T, K, J].map(statistik));
@@ -175,6 +176,7 @@ gleich('neu geladen, das Ergebnis liegt noch da: Es bleibt bei einer Partie', (a
 for (const s of [T, K, J]) if (await s.locator('#blatt-ende').isVisible()) await zu(s, 'blatt-ende');
 await T.click('#warte-knopf'); await T.click('#ende-neu');
 await bis('nächste Partie', async () => (await K.locator('#ansage').innerText()).includes('Runde 1') && (await J.locator('#ansage').innerText()).includes('Runde 1'));
+await D.ohneKleeblatt();
 await bis('alle haben wieder gewürfelt', async () => { for (const s of [T, K, J]) await zug(s); return (await Promise.all([T, K, J].map((s) => s.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('tutto.statistik')).lauf).length)))).every((n) => n === 1); }, 40000);
 // Jo verliert das Netz, für ihn würfelt ein Bot; die Partie geht ohne ihn zu Ende, und Tobi startet gleich die nächste.
 jo.netz.an = false;

@@ -113,6 +113,7 @@ check('Lobby: nichts ragt über den Rand', (await breite(T)) <= 360 && (await br
 // ---------- Start ----------
 await T.click('#lobby-start');
 await Promise.all([amTisch(T), amTisch(K), amTisch(J)]);
+await D.ohneKleeblatt();
 const namen = async (seite) => (await tafel(seite)).map((x) => x.split(':')[0]);
 gleich('am Tisch heißt man selbst „Du“', [await namen(T), await namen(K), await namen(J)], [['Du', 'Kim', 'Jo', 'Blechi'], ['Tobi', 'Du', 'Jo', 'Blechi'], ['Tobi', 'Kim', 'Du', 'Blechi']]);
 check('kein Coach am Online-Tisch', !(await T.locator('#coach').isVisible()));
