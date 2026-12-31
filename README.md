@@ -900,6 +900,15 @@ Stand 31.12.2026 (Fassung t10: Freundesliste und Statistik):
 - Danach lagen auf dem Server weder Profile noch Paare noch Einladungen. Ein Probetisch bleibt liegen, der Server räumt ihn
   nach 30 Tagen ohne Änderung weg.
 
+Stand 31.12.2026 (Fassung t11: überall ein echter Stapel, der Coach zählt mit):
+
+- Am Server hat sich nichts geändert. An der Live-Adresse mit einem Browser, der t10 und ein angefangenes Spiel gegen den
+  Bot hatte: erst t10, nach drei bis fünf Sekunden von selbst t11, kein Fehler. Das Spiel ging mit 300 : 1.200 in Runde 3
+  weiter, mit 56 Karten im Stapel. Nach 14 Entscheidungen lagen noch 32 darin, und die Zeile unter den Knöpfen passte jedes
+  Mal zum Stand. Ohne Netz neu geladen: Der Coach urteilt weiter, die neuen Tabellen kommen aus dem Vorrat (30 Dateien).
+  Beim nächsten Öffnen gleich t11. Ohne Tobis Zeichen weder Coach noch Stapelzeile.
+- Unter sechsfach gebremster Rechenleistung dauert eine Bewertung 30 bis 50 Millisekunden, so lange wie vorher.
+
 ## Gestaltung
 
 Tobi, 30.12.2026: „alles soll so richtig smooth und gut durchdesigned sein“. Seit t4 gilt „Spieltisch“ für die ganze
