@@ -451,7 +451,8 @@ python3 werkzeug/stapel_bauen.py /tmp
   was die App für das Beste hält, verschenkt je Partie 0,001 Prozentpunkte.
 - Der letzte Zug gegen eine zweite Rechnung ohne jede Abkürzung, als Baum über alle Würfe und Stapel; dieselbe Zahl für
   Coach und Bot; jede Chance zwischen 0 und 1 bei jedem Stapel (`tests/test-stapel.mjs`).
-- Ganze Partien ab 0 : 0 mit echtem Stapel: Der Erste gewinnt 47,99 % ± 0,03 (die Tabelle sagt 47,94 %).
+- Ganze Partien ab 0 : 0 mit echtem Stapel: Der Erste gewinnt 47,99 % ± 0,03 (die Tabelle sagt 47,94 %). Mit dem Spiel
+  und dem Bot der App selbst (`node werkzeug/partien.mjs 4000 stapel`) waren es 48,3 % ± 0,8.
 
 **Was Karten zählen bringt: fast nichts.** In 98,5 von 100 Entscheidungen ist die beste Wahl dieselbe wie ohne Zählen, und
 wer es lässt, verschenkt je Partie 0,1 Prozentpunkte Gewinnchance. Die alten Faustregeln gelten also weiter. Je leerer der
@@ -474,13 +475,14 @@ Bis t3 spielte jeder Bot so gut, wie es geht. Jetzt gibt es drei Stufen (`js/bot
 
 | Stufe | Wie er spielt | Gewinnt gegen Schwer |
 |---|---|---|
-| **Leicht** | zockt viel zu lange | 25,2 % ± 1,7 |
-| **Mittel** | zockt etwas zu lange | 38,6 % ± 1,9 |
+| **Leicht** | zockt viel zu lange | 24,3 % ± 1,7 |
+| **Mittel** | zockt etwas zu lange | 37,5 % ± 1,9 |
 | **Schwer** | rechnet auf die Gewinnchance und zählt die Karten mit (siehe „Der Solver“ und „Der echte Stapel“) | 50 % |
 
-Gemessen am 31.12.2026 (t9) mit je 2.500 Partien zu zweit, wer anfängt, wechselt: `node werkzeug/stufen.mjs 2500`.
-Bis t8 spielten Leicht und Mittel auch die Straße wie der Solver: 26,4 % und 37,9 %, der Unterschied liegt also im
-Rauschen. Warum sie dort jetzt alle neuen Zahlen zur Seite legen, steht unter „Feuerwerk und Straße“.
+Gemessen am 31.12.2026 (t11, mit echtem Stapel) mit je 2.500 Partien zu zweit, wer anfängt, wechselt:
+`node werkzeug/stufen.mjs 2500`. In t9 waren es 25,2 % und 38,6 %, bis t8 (als Leicht und Mittel auch die Straße wie der
+Solver spielten) 26,4 % und 37,9 % – die Unterschiede liegen im Rauschen. Warum die beiden bei der Straße alle neuen Zahlen
+zur Seite legen, steht unter „Feuerwerk und Straße“. Karten zählen sie nicht.
 
 **Warum zocken und nicht würfeln, was kommt?** Ein Bot, der ab und zu Unsinn macht, fühlt sich kaputt an. Leicht
 und Mittel spielen darum vernünftig, aber mit einem Fehler, den auch Menschen machen: Sie hören zu spät auf.
