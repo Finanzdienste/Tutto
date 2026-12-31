@@ -123,7 +123,7 @@ Aufbau stehen ausführlich in README.md: vor größeren Änderungen den passende
   urteilt der Coach falsch. `js/daten.js` und `js/stapeldaten.js` nie von Hand ändern.
 - Der Stapel (README „Der echte Stapel“): In jedem Modus werden 56 Karten leer gespielt und erst dann neu gemischt (Tobi,
   31.12.2026). Coach und „Schwer“ zählen mit, Leicht und Mittel nicht. Was noch darin liegt, steht nur bei Tobi unter den
-  Knöpfen (`#stapelzeile`); ob andere das auch sehen sollen, entscheidet er.
+  Knöpfen (`#stapelzeile`), nicht bei den anderen und nicht am Online-Tisch (Tobi, 31.12.2026: „Ne“ auf die Frage danach).
 - Der Stand eines Online-Tischs (`js/tisch.js`, Feld `f` = FORMAT) wandert zwischen Handys mit verschiedenen
   Fassungen der App. Neue Felder so, dass alte Fassungen sie mittragen; was alte Fassungen nicht verstehen
   können, braucht ein höheres FORMAT (dann sagt die alte App „neu laden“ und fasst den Tisch nicht an).

@@ -461,7 +461,8 @@ zweit braucht im Schnitt 31 Karten.
 
 **Was man davon sieht** (nur mit Coach): Unter den Knöpfen steht, was noch im Stapel liegt (`#stapelzeile`) – er zählt mit,
 also soll man es auch können. Die Begründungen nennen, wie viele Stop noch kommen können. War eine Wahl nur wegen des Stapels
-falsch, steht das dabei: „Mit allen 56 Karten wäre deine Wahl richtig gewesen.“ Am Online-Tisch steht nichts davon.
+falsch, steht das dabei: „Mit allen 56 Karten wäre deine Wahl richtig gewesen.“ Bei den anderen und am Online-Tisch steht
+nichts davon, und so bleibt es: Ob die Zeile auch dort stehen soll, hat Tobi am 31.12.2026 mit „Ne“ beantwortet.
 
 **„Gleich gut“** heißt mit Stapel: höchstens 0,1 Prozentpunkte schlechter (bis t10: 0,005). Feiner ist die Rechnung nicht.
 
@@ -954,7 +955,9 @@ Handgriff (60 Bilder je Sekunde), einzelne längere Aufgaben bis 0,25 s direkt n
 - Bots, die ab und zu absichtlich Unsinn machen (siehe „Bots“), und die Wahl der Stufe mitten in einer Partie.
 - Zugriff aufs Adressbuch zum Einladen: Die Kontakte sucht man in WhatsApp aus, die App sieht sie nie.
 - Das Tutorial für jede einzelne Karte: Es zeigt Bonus und Stop, den Rest erklärt „Regeln und Karten“ mit Bildern.
-- Coach am Online-Tisch (wäre dort nicht exakt, siehe oben).
+- Coach am Online-Tisch (mit mehr als zwei Spielern gibt es keine Tabelle, siehe „Der Solver“).
+- Was noch im Stapel liegt, für alle anzeigen – bei den anderen und am Online-Tisch (Tobi, 31.12.2026: „Ne“). Wer mitzählen
+  will, muss es wie am echten Tisch selbst tun.
 - Der Coach für alle (Tobi wollte ihn nur bei sich) – und ein echter Schutz davor, ihn sich selbst
   freizuschalten (bräuchte eine Anmeldung).
 - Mitschreiben einzelner Würfe und Entscheidungen der Mitspieler, und Namen in Tobis Übersicht ohne das „Okay“
