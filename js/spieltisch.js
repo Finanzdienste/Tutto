@@ -20,21 +20,22 @@
  */
 import { $, TEST, wuerfelSVG, augen, oeffne, schliesse, toast, beiBlatt, blattOffen, beimZumachen, ruhig, rolleAugen, avatar } from './dom.js';
 import { spielRechnung, pruefeAuswahl } from './logik.js';
-import { bildVon, istBonus, pruefeWahl, erlaubteAktionen, allesGueltige, rechenLage } from './spiel.js';
+import { bildVon, istBonus, pruefeWahl, erlaubteAktionen, allesGueltige, rechenLage, raenge } from './spiel.js';
 import { lageAus, bewerte, positionenDer, zahlDE, mitWuerfeln, reiheText, auswahlText, punkteText, KARTEN_NAME } from './coach.js';
 import { istAutomatisch, chefPlatz, stufeVon, STUFEN_NAME } from './tisch.js';
 import { SCHRITTE, SCHRITTE_ZAHL } from './tutorial.js';
 
 let S = null;                 // die Sitzung (js/sitzung.js)
-let H = null;                 // was die App beisteuert: einst, merke(), teilen(), zurStartseite(), verlassen(), speicher, ich()
+let H = null;                 // was die App beisteuert: einst, merke(), einladen(), zurStartseite(), verlassen(), speicher, ich(), gegenBots()
 let schlange = [];            // Bilder, die noch zu zeigen sind: {b, eigen}
 let spielt = false, gen = 0, inRuhe = false, beschaeftigt = false, ueberspringen = false;
 let auswahl = [];             // angetippte Würfel (Positionen im Wurf)
 let endeGezeigt = -1;         // für welche Partie das Ergebnis schon aufging
 const sicht = { b: null, rollt: 0, rolltSeit: 0, markiert: [], zeile: '', band: null, niete: false, karteNeu: false, pop: false, minus: {}, landet: false, seiteAlt: 0, plus: null };
 
-// Gegen Bots: der Coach. coach hält auch ohne ihn die Bilanz (Spiele, Siege); mitCoach() schaltet Urteil und
-// Verlauf dazu – nur auf Tobis Geräten und nur gegen einen einzelnen Bot (dafür rechnet der Solver genau).
+// Gegen Bots: der Coach. mitCoach() schaltet Urteil und Verlauf dazu – nur auf Tobis Geräten und nur gegen einen
+// einzelnen Bot (dafür rechnet der Solver genau). bilanz: wie viele Entscheidungen, wie viele davon optimal. Spiele und
+// Siege standen bis t9 auch darin; seit t10 zählt sie js/statistik.js (beim ersten Start übernimmt sie den alten Stand).
 let coach = null;             // {verlauf, zeige, bilanz, chance, gezaehlt}
 let coachNeu = false, dp = null, dpKey = '';
 const COACH_SPEICHER = 'tutto.coach';
@@ -158,7 +159,7 @@ function tuttoText(b) {
   const id = b.karte;
   if (istBonus(id)) return `Tutto! Dazu kommen ${id} Bonuspunkte.`;
   if (id === 'x2') return 'Tutto! Die Punkte im Zug werden verdoppelt.';
-  if (id === 'feuerwerk') return 'Tutto! Weiter mit sechs Würfeln.';
+  if (id === 'feuerwerk') return 'Tutto! Ohne neue Karte weiter mit sechs Würfeln.';
   if (id === 'strasse') return 'Die Straße ist fertig: 2.000 Punkte.';
   if (id === 'kleeblatt') return b.klee >= 2 ? 'Das zweite Tutto!' : 'Tutto! Noch eins, dann ist das Spiel gewonnen.';
   const ab = (b.abzuege || []).map((a) => `${N(a.platz)} −${zahlDE(a.punkte)}`);
@@ -289,7 +290,7 @@ function darfWaehlen() {
 function auswahlHinweis() {
   const sp = S.stand.spiel, z = sp.zug;
   const wahl = pruefeWahl(sp, auswahl);
-  if (z.karte === 'feuerwerk') return wahl && z.wuerfel - wahl.k === 0 ? 'Tutto! Danach geht es mit allen sechs weiter.' : 'Alles Gültige kommt zur Seite. Es geht weiter, bis eine Niete kommt.';
+  if (z.karte === 'feuerwerk') return wahl && z.wuerfel - wahl.k === 0 ? 'Tutto! Beim Feuerwerk geht es ohne neue Karte weiter, mit allen sechs.' : 'Beim Feuerwerk muss alles Gültige zur Seite, bis eine Niete kommt.';
   if (wahl && z.wuerfel - wahl.k === 0) {
     if (istBonus(z.karte)) return `Tutto! Dazu kommen ${z.karte} Bonuspunkte.`;
     if (z.karte === 'x2') return 'Tutto! Deine Punkte im Zug werden verdoppelt.';
@@ -626,10 +627,12 @@ async function tue(a) {
   if (!spielt && !schlange.length) ruhe();
 }
 
-function wackle(pos) {
-  const el = $('wurf').querySelector(`[data-pos="${pos}"]`);
-  if (!el) return;
-  el.classList.remove('wackelt'); void el.offsetWidth; el.classList.add('wackelt');
+/** Lässt einen Würfel wackeln, der nicht geht – mit satz auch die Zeile darunter, wenn sie sagt, warum. */
+function wackle(pos, satz = false) {
+  for (const el of [$('wurf').querySelector(`[data-pos="${pos}"]`), satz ? $('wurf-hinweis') : null]) {
+    if (!el) continue;
+    el.classList.remove('wackelt'); void el.offsetWidth; el.classList.add('wackelt');
+  }
 }
 
 /** Einen Würfel an- oder abwählen. Drillinge gehen immer zu dritt. */
@@ -638,7 +641,7 @@ function tippe(pos) {
   // Im Tutorial geht nur, was der Schritt sagt.
   if (tutorial() && !(schritt().tippe || []).includes(pos)) { wackle(pos); return; }
   const z = S.stand.spiel.zug, a = z.wurf[pos];
-  if (z.karte === 'feuerwerk') { wackle(pos); return; }       // da gibt es nichts zu wählen
+  if (z.karte === 'feuerwerk') { wackle(pos, true); return; }   // Da gibt es nichts zu wählen, das steht darunter.
   if (z.karte === 'strasse') {
     if (z.liegt.includes(a)) { wackle(pos); return; }
     if (auswahl.includes(pos)) auswahl = auswahl.filter((p) => p !== pos);
@@ -697,16 +700,15 @@ function zeigeEnde() {
   const l = S.lage;
   $('ende-h').textContent = siegerText(e);
   let text = e.art === 'kleeblatt' ? 'Zwei Tuttos mit dem Kleeblatt.' : `Nach ${sp.runde === 1 ? 'einer Runde' : `${sp.runde} Runden`}.`;
-  const rang = st.plaetze.map((p, i) => i).sort((x, y) => sp.stand[y] - sp.stand[x]);
+  // Wer gewonnen hat, steht oben – mit dem Kleeblatt auch vor denen mit mehr Punkten.
+  const rang = raenge(sp.stand, e.sieger);
   const liste = $('ende-rang');
   liste.textContent = '';
-  let platzNr = 0;
-  rang.forEach((i, k) => {
-    if (k === 0 || sp.stand[i] !== sp.stand[rang[k - 1]]) platzNr = k + 1;
+  st.plaetze.map((p, i) => i).sort((x, y) => rang[x] - rang[y]).forEach((i) => {
     const li = document.createElement('li');
     li.dataset.sieg = String(e.sieger.includes(i));
     li.innerHTML = '<span class="rang"></span><i class="punkt"></i><span class="wer"></span><span class="pkt"></span>';
-    li.querySelector('.rang').textContent = `${platzNr}.`;
+    li.querySelector('.rang').textContent = `${rang[i]}.`;
     li.querySelector('.punkt').style.setProperty('--farbe', `var(--p${i})`);
     li.querySelector('.wer').textContent = N(i);
     li.querySelector('.pkt').textContent = zahlDE(sp.stand[i]);
@@ -730,8 +732,6 @@ function zeigeEnde() {
     $('ende-verlust').textContent = punkteText(p.verlust);
     if (coach && !coach.gezaehlt) {
       coach.gezaehlt = true;
-      coach.bilanz.spiele++;
-      if (e.sieger.length === 1 && e.sieger[0] === 0) coach.bilanz.siege++;
       coach.chance = null;
       merkeCoach();
       // Für Tobis Übersicht (js/melden.js): ohne Namen eine Trainingspartie mehr; mit Namen – nach „Okay“ –, wie
@@ -775,8 +775,7 @@ function trainingsErgebnis(sp, p) {
     const aus = e.sieger.length > 1 ? 'unentschieden' : (e.sieger[0] === ich ? 'gewonnen' : 'verloren');
     return `${aus} · ${zahlDE(sp.stand[0])} : ${zahlDE(sp.stand[1])} · ${runden} · ${stufe}${p.n ? ` · ${p.gut} von ${p.n} Entscheidungen optimal` : ''}`;
   }
-  const rang = 1 + sp.stand.filter((x) => x > sp.stand[ich]).length;
-  const aus = e.sieger.includes(ich) ? (e.sieger.length > 1 ? 'unentschieden' : 'gewonnen') : `Platz ${rang} von ${n}`;
+  const aus = e.sieger.includes(ich) ? (e.sieger.length > 1 ? 'unentschieden' : 'gewonnen') : `Platz ${raenge(sp.stand, e.sieger)[ich]} von ${n}`;
   return `${aus} · ${zahlDE(sp.stand[ich])} Punkte · gegen ${n - 1} Bots · ${runden} · ${stufe}`;
 }
 
@@ -786,7 +785,7 @@ const istFehler = (r) => r.urteil === 'ungenau' || r.urteil === 'fehler' || r.ur
 const miniWuerfel = (wurf, an) => `<span class="mini">${wurf.map((a, i) => wuerfelSVG(a, an.includes(i) ? 'an' : '')).join('')}</span>`;
 
 function ladeCoach() {
-  coach = { verlauf: [], zeige: -1, bilanz: { spiele: 0, siege: 0, entscheidungen: 0, optimal: 0 }, chance: null, gezaehlt: false };
+  coach = { verlauf: [], zeige: -1, bilanz: { entscheidungen: 0, optimal: 0 }, chance: null, gezaehlt: false };
   const d = H.speicher.lies(COACH_SPEICHER);
   if (d && Array.isArray(d.verlauf)) {
     coach.verlauf = d.verlauf;
@@ -895,7 +894,7 @@ function renderVerlauf() {
   }
 }
 
-/** Der Coach fängt mit dem Spiel neu an; die Bilanz (Spiele, Siege) bleibt. */
+/** Der Coach fängt mit dem Spiel neu an; seine Bilanz bleibt. */
 function coachZurueck() {
   coach.verlauf = []; coach.zeige = -1; coach.chance = null; coach.gezaehlt = false;
   merkeCoach();
@@ -1008,6 +1007,7 @@ function renderMenue() {
   $('menue-gegner').hidden = !allein;
   if (allein) { const g = S.gegner; $('menue-gegner').textContent = `Du spielst gegen ${g.bots === 1 ? 'einen Bot' : `${g.bots} Bots`} auf ${STUFEN_NAME[g.stufe]}.`; }
   $('menue-bots').hidden = !allein;
+  $('menue-statistik').hidden = tutorial();
   if (online) {
     const liste = $('menue-plaetze');
     liste.textContent = '';
@@ -1033,9 +1033,9 @@ function renderMenue() {
   for (const k of document.querySelectorAll('[data-tempo]')) k.setAttribute('aria-pressed', String(H.einst.tempo === k.dataset.tempo || (online && H.einst.tempo === 'sofort' && k.dataset.tempo === 'schnell')));
   for (const k of document.querySelectorAll('[data-vib]')) k.setAttribute('aria-pressed', String((H.einst.vib === 'aus' ? 'aus' : 'an') === k.dataset.vib));
   if (allein) {
-    const b = coach.bilanz;
-    $('bil-spiele').textContent = String(b.spiele);
-    $('bil-siege').textContent = String(b.siege);
+    const b = coach.bilanz, bisher = H.gegenBots();
+    $('bil-spiele').textContent = zahlDE(bisher.p);
+    $('bil-siege').textContent = zahlDE(bisher.s);
     $('bil-quote').textContent = b.entscheidungen ? `${Math.round(100 * b.optimal / b.entscheidungen)}\u00a0%` : '–';
     $('bil-quote').parentElement.hidden = !(H.coach && H.coach());
   }

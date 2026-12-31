@@ -15,7 +15,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { check, gleich, fertig } from './pruefen.mjs';
 import { starteBrowser, handy } from './browser.mjs';
+import { neueDatenbank } from './datenbank.mjs';
 import { starte } from './server.mjs';
+import { neuerTisch } from '../js/tisch.js';
 
 const PORT = 8095, URL_APP = `http://127.0.0.1:${PORT}/`;
 const projekt = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -194,6 +196,33 @@ async function oeffne(h, bis) {
     check(`C: ${f} kommt in der offenen App von selbst`, da && await laeuftVollstaendig(d.seite, f), await fassungHier(d.seite).catch(() => '?'));
   }
   await h.ctx.close();
+}
+
+// ---------- D: Die neue Fassung kommt, während jemand zu einer Einladung seinen Namen tippt ----------
+{
+  const D = await neueDatenbank(), CODE = 'abcd-efgh-jkmn';
+  await D.ruf('tutto_neu', { p_code: CODE, p_wer: 'ptobi000000000001', p_stand: neuerTisch({ id: 'ptobi000000000001', name: 'Tobi' }) });
+  liefere(jetzt);
+  const h = await handy(browser, { test: TEST, datenbank: D });
+  await h.seite.goto(URL_APP);
+  await laeuftVollstaendig(h.seite, jetzt);
+  await h.seite.close();
+  liefere(spaeter);
+  const s = await h.ctx.newPage(), fehler = [];
+  s.on('pageerror', (e) => fehler.push(e.message));
+  await s.goto(`${URL_APP}#tisch=${CODE}`);
+  await s.waitForSelector('#start-zurueck:not([hidden])');
+  await s.focus('#name');
+  await s.keyboard.type('Ki');
+  await laeuftVollstaendig(s, spaeter);                   // der neue Worker ist da und hat übernommen
+  await s.waitForTimeout(400);
+  gleich('D: Mitten im Tippen lädt sich die App nicht neu, der halbe Name bleibt stehen', [await fassungHier(s), await s.inputValue('#name')], [`Fassung ${jetzt}.`, 'Ki']);
+  await s.keyboard.type('m');
+  await s.click('#start-zurueck-knopf');
+  await s.waitForFunction((f) => window.TUTTO.fassung === f && window.TUTTO.laeuft && !document.getElementById('s-lobby').hidden && document.querySelectorAll('#lobby-plaetze li .wer b').length === 2, spaeter, { timeout: 20000 }).catch(() => {});
+  gleich('D: danach lädt sie sich neu, und Name und Einladung sind nicht verloren: Kim sitzt am Tisch', [await s.evaluate(() => window.TUTTO.fassung), await s.evaluate(() => [...document.querySelectorAll('#lobby-plaetze li .wer b')].map((b) => b.textContent)), fehler], [spaeter, ['Tobi', 'Kim'], []]);
+  await h.ctx.close();
+  await D.zu();
 }
 
 await browser.close();

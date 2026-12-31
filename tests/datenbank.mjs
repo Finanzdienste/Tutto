@@ -18,8 +18,11 @@ const TYP = {
   p_code: 'text', p_wer: 'text', p_version: 'integer', p_bild: 'integer', p_stand: 'jsonb', p_bilder: 'jsonb',
   // Nutzung (tutto_melden, tutto_vergessen, tutto_zaehlen)
   p_geraet: 'text', p_fassung: 'text', p_als_app: 'boolean', p_zeiten: 'jsonb', p_tun: 'jsonb', p_zahlen: 'jsonb',
+  // Freunde (tutto_freunde, tutto_freund_tun, tutto_freund_link, tutto_freunde_weg)
+  p_schluessel: 'text', p_werte: 'jsonb', p_wo: 'text', p_was: 'text', p_an: 'text', p_link: 'text', p_ja: 'boolean',
 };
-const FUNKTIONEN = ['tutto_neu', 'tutto_lesen', 'tutto_schreiben', 'tutto_melden', 'tutto_vergessen', 'tutto_zaehlen'];
+const FUNKTIONEN = ['tutto_neu', 'tutto_lesen', 'tutto_schreiben', 'tutto_melden', 'tutto_vergessen', 'tutto_zaehlen',
+  'tutto_freunde', 'tutto_freund_tun', 'tutto_freund_link', 'tutto_freunde_weg'];
 
 export async function neueDatenbank() {
   const db = new PGlite();

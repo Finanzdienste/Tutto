@@ -207,9 +207,7 @@ await J.evaluate((l) => { location.href = l; }, ausWhatsApp);
 await J.waitForSelector('#start-meldung:not([hidden])');
 check('ohne Netz: Die Einladung ist vorgemerkt und steht auf der Startseite', /Sobald du Internet hast, geht es von selbst an den Tisch/.test(await text(J, '#start-meldung')) && (await text(J, '#start-zurueck-titel')) === 'Deine Einladung wartet' && (await text(J, '#start-zurueck-knopf')) === 'An den Tisch');
 await J.reload();
-check('… auch nach dem Neuladen', (await text(J, '#start-zurueck-titel')) === 'Deine Einladung wartet');
-await J.click('#start-zurueck-knopf');
-await J.waitForSelector('#start-meldung:not([hidden])');
+check('… auch nach dem Neuladen', (await text(J, '#start-zurueck-titel')) === 'Deine Einladung wartet' && /Sobald du Internet hast/.test(await text(J, '#start-zurueck-text')));
 await J.click('#bots-knopf');
 jo.netz.an = true;
 await J.waitForTimeout(500);
@@ -226,6 +224,14 @@ await J.click('#start-vergessen');
 jo.netz.an = true;
 await J.waitForTimeout(500);
 check('„Vergessen“ gilt auch fürs Vormerken: kein Tisch mehr, und nichts geht von selbst los', await J.locator('#s-start').isVisible() && !(await J.locator('#start-zurueck').isVisible()) && await J.evaluate(() => localStorage.getItem('tutto.tisch') === null));
+
+// Eine alte Einladung führt niemanden mehr von selbst an den Tisch, nur noch auf einen Tipp.
+await J.evaluate((l) => localStorage.setItem('tutto.tisch', JSON.stringify({ code: l.split('=')[1], offen: true, z: Date.now() - 4 * 3600000 })), ausWhatsApp);
+await J.reload();
+await J.waitForTimeout(600);
+check('nach drei Stunden: Die Einladung steht da, aber es geht nicht mehr von selbst los', await J.locator('#s-start').isVisible() && /wenn du noch mitspielen möchtest/.test(await text(J, '#start-zurueck-text')), await text(J, '#start-zurueck-text'));
+await J.click('#start-zurueck-knopf');
+await J.waitForSelector('#s-spiel:not([hidden])', { timeout: 15000 });
 
 for (const [name, h] of [['Tobi', tobi], ['Kim', kim], ['Jo', jo]]) check(`kein Fehler in der Seite (${name})`, h.fehler.length === 0, h.fehler.slice(0, 3));
 

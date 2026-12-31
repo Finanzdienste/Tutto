@@ -3,7 +3,8 @@
  *
  * Auf dem Handy liegt (localStorage):
  *   tutto.ich       {id, name} – die Kennung gibt sich das Handy einmal selbst
- *   tutto.tisch     {code} – der Online-Tisch, an dem man zuletzt saß ({offen: true}: Einladung, die noch auf Netz wartet)
+ *   tutto.tisch     {code} – der Online-Tisch, an dem man zuletzt saß ({offen: true, z}: Einladung, die seit z auf Netz wartet)
+ *   tutto.eingeladen {code, z} – eine Einladung, für die noch der Name fehlt (gilt eine Stunde, seit t10)
  *   tutto.ort       'start' | 'tisch' | 'training' – wohin die App nach dem Neuladen zurückgeht
  *   tutto.einst     {tempo, vib, stufe, bots} – stufe und bots: gegen wen man allein spielt
  *   tutto.training  das angefangene Spiel gegen Bots, tutto.coach sein Verlauf und die Bilanz
@@ -11,21 +12,26 @@
  *   tutto.tutorial  'fertig' | 'weg' – das Tutorial ist durchgespielt oder wurde abgewinkt
  *   tutto.fassung   die Fassung, die zuletzt lief (liest index.html, bevor irgendetwas startet)
  *   tutto.da        1, sobald die App einmal offen war (der allererste Besuch bekommt keine Frage zu Tobi)
+ *   tutto.statistik jede Partie, die zu Ende ging (js/statistik.js)
+ *   tutto.freunde   die Freundesliste, wie sie zuletzt war, und der geheime Schlüssel dazu (js/freunde.js)
  *   tutto.melden    was für Tobis Übersicht gemerkt ist und ob man „Okay“ gesagt hat (js/melden.js)
  */
 import { $, toast, oeffne, schliesse, blattOffen, beiBlatt, wuerfelSVG, ruhig, rolleAugen, avatar, TEST } from './dom.js';
 import { tisch } from './spieltisch.js';
 import { OnlineSitzung, TrainingSitzung, TutorialSitzung, istTrainingsStand } from './sitzung.js';
-import { server, neuerCode, neueKennung, codeAus, einladung, Netzfehler } from './netz.js';
+import { server, neuerCode, neueKennung, codeAus, einladung, freundAus, freundesLink, Netzfehler } from './netz.js';
 import { saubererName, chefPlatz, BOT_STUFEN, STUFEN_NAME, stufeVon } from './tisch.js';
-import { MAX_PLAETZE, MIN_PLAETZE, setzeZufall } from './spiel.js';
+import { MAX_PLAETZE, MIN_PLAETZE, setzeZufall, raenge } from './spiel.js';
 import { auswahlen, positionenFuer } from './logik.js';
 import { auswahlText, zahlDE } from './coach.js';
 import { ABLAUF } from './tutorial.js';
 import { melden } from './melden.js';
+import { statistik } from './statistik.js';
+import { freunde } from './freunde.js';
+import { profil } from './profil.js';
 
 /** Dieselbe Fassung steht als VERSION in sw.js und ganz oben in index.html (tests/test-app.mjs vergleicht alle drei). */
-export const FASSUNG = 't9';
+export const FASSUNG = 't10';
 
 const speicher = {
   lies(key) { try { const t = localStorage.getItem(key); return t ? JSON.parse(t) : null; } catch { return null; } },
@@ -91,6 +97,8 @@ function zeigeAnsicht(name) {
   melden.ort(ortFuerMelden(name));
   if (name !== 'spiel') setTimeout(frageWennFrei, TEST ? 30 : 1200);
   wachBleiben();
+  profil.zeichne();
+  if (name !== vorher) freunde.abgleich();
 }
 
 /** Die Leiste des Handys oben (Uhr, Akku) hat die Farbe, die darunter anfängt: auf der Startseite der Filz. */
@@ -150,9 +158,9 @@ function renderStart() {
   renderTobi();
   const t = speicher.lies('tutto.tisch');
   $('start-zurueck').hidden = !(t && t.code) && !eingeladen;
-  const offen = !eingeladen && !!t && !!t.offen;       // eine Einladung, die noch auf Netz wartet
+  const offen = !eingeladen && !!t && !!t.offen;       // eine Einladung, die noch auf Netz wartet (nach drei Stunden: auf einen Tipp)
   $('start-zurueck-titel').textContent = eingeladen ? 'Du bist eingeladen' : (offen ? 'Deine Einladung wartet' : 'Dein Tisch läuft noch');
-  $('start-zurueck-text').textContent = eingeladen ? 'Ein Name noch, dann sitzt du mit am Tisch.' : (offen ? 'Sobald du Internet hast, geht es an den Tisch.' : 'Du kannst jederzeit zurück an den Tisch.');
+  $('start-zurueck-text').textContent = eingeladen ? 'Ein Name noch, dann sitzt du mit am Tisch.' : (offen ? (gehtVonSelbst(t) ? 'Sobald du Internet hast, geht es an den Tisch.' : 'Tipp auf „An den Tisch“, wenn du noch mitspielen möchtest.') : 'Du kannst jederzeit zurück an den Tisch.');
   $('start-zurueck-knopf').textContent = eingeladen || offen ? 'An den Tisch' : 'Zurück an den Tisch';
   $('start-vergessen').textContent = eingeladen ? 'Nicht jetzt' : 'Vergessen';
   // Wer eingeladen ist, hat hier genau eins zu tun: Das Feld für den Namen steht bei der Einladung, und „Tisch
@@ -169,6 +177,7 @@ function renderStart() {
   $('start-neu').hidden = !!ich.name || !kenntTuttoNicht() || !!eingeladen;
   const tr = laufendesTraining();
   $('bots-knopf-klein').textContent = tr ? `Weiterspielen, Runde ${tr.runde}` : 'Allein, auch ohne Internet';
+  profil.zeichne();
   $('fassung').textContent = `Fassung ${FASSUNG}.`;
 }
 
@@ -199,6 +208,8 @@ const H = {
   zaehle: (was) => melden.zaehle(was),
   ich: () => ich,
   einladen: () => oeffne('blatt-einladen'),
+  /** Partien und Siege gegen Bots, für das Menü. */
+  gegenBots: () => statistik.summen().b,
   bots: () => oeffne('blatt-bots'),
   /** Wartet in der Lobby ein Tisch, bis das Tutorial vorbei ist? */
   tischWartet: () => !!wartet,
@@ -243,13 +254,27 @@ function meldeTisch(s) {
   if (st.phase === 'spiel' && vorher && vorher !== 'spiel' && melden.einmal(schluessel('start'))) melden.tu('partie_start', amTisch);
   if (st.phase === 'ende' && st.spiel.ende && melden.einmal(schluessel('ende'))) {
     const punkte = st.spiel.stand;
-    const rang = 1 + punkte.filter((x) => x > punkte[platz]).length;
-    const aus = st.spiel.ende.sieger.includes(platz) ? 'gewonnen' : `Platz ${rang} von ${n}`;
+    const rang = raenge(punkte, st.spiel.ende.sieger)[platz];
+    const aus = rang === 1 ? 'gewonnen' : `Platz ${rang} von ${n}`;
     melden.tu('partie_ende', `${aus} · ${punkte[platz].toLocaleString('de-DE')} Punkte · ${amTisch} · ${st.spiel.runde} ${st.spiel.runde === 1 ? 'Runde' : 'Runden'}`);
   }
 }
 
+/** Für die Statistik (js/statistik.js): Was an diesem Tisch zu Ende ging, zählt auf diesem Handy genau einmal. */
+function zaehlePartien(s) {
+  if (s.art === 'tutorial' || !s.stand || !statistik.zaehle(s.stand, s.code || '', ich.id)) return;
+  profil.zeichne();
+  freunde.abgleich();                          // die Freunde sehen den neuen Stand
+}
+
 function verdrahte(s) {
+  // Zuerst zählen, dann zeichnen: Das Ergebnis nennt schon die neuen Zahlen.
+  s.an('stand', () => zaehlePartien(s));
+  s.an('bilder', (bilder, info) => {
+    if (!info || !info.eigen || s.art === 'tutorial') return;
+    statistik.zug(s.stand, s.code || '', ich.id, bilder);
+    zaehlePartien(s);
+  });
   s.an('stand', () => {
     if (wartet === s && s.stand.phase !== 'lobby') {
       // Mitten im Tutorial geht es am Tisch los: hin da.
@@ -288,6 +313,7 @@ async function anTisch(code, neu) {
   if (ich.name) setztSich++;
   const mitNamen = !!ich.name;
   try { await geheAnTisch(code, neu); } finally {
+    speicher.weg('tutto.eingeladen');          // erst jetzt: Lädt die App dazwischen neu, geht es danach trotzdem hin
     if (mitNamen) setztSich--;
     if (S && ansicht === 'lobby') renderLobby();
   }
@@ -295,12 +321,15 @@ async function anTisch(code, neu) {
 
 /**
  * Ohne Netz an einen Tisch: Die Einladung geht nicht verloren. Sie steht auf der Startseite, und sobald der Server
- * wieder antwortet, geht es von selbst an den Tisch – solange man auf der Startseite ist und nichts anderes tut.
+ * wieder antwortet, geht es von selbst an den Tisch – solange man auf der Startseite ist und nichts anderes tut. Das
+ * gilt auch nach dem Neuladen (seit t10), aber nur drei Stunden: Wer die App am nächsten Tag öffnet, will nicht
+ * plötzlich an einem alten Tisch sitzen.
  */
 let nachholUhr = 0;
+function gehtVonSelbst(t) { return !!t && !!t.offen && Date.now() - (t.z || 0) < 3 * 3600000; }
 function merkeFuerSpaeter(code) {
   const t = speicher.lies('tutto.tisch');
-  if (!t || t.code !== code) speicher.schreib('tutto.tisch', { code, offen: true });
+  if (!t || t.code !== code) speicher.schreib('tutto.tisch', { code, offen: true, z: Date.now() });
   nachholen = code;
   clearInterval(nachholUhr);
   nachholUhr = setInterval(holeNach, TEST ? 150 : 8000);
@@ -318,7 +347,7 @@ async function geheAnTisch(code, neu) {
   beendeSitzung();
   nachholen = '';
   meldung('');
-  const s = new OnlineSitzung({ code, ich, server, tempo: TEST && TEST.takt ? TEST.takt : 1 });
+  const s = new OnlineSitzung({ code, ich, server, tempo: TEST && TEST.takt ? TEST.takt : 1, freund: () => freunde.nr });
   S = s;
   verdrahte(s);
   try {
@@ -351,6 +380,7 @@ async function geheAnTisch(code, neu) {
   }
   speicher.schreib('tutto.tisch', { code });
   speicher.schreib('tutto.ort', 'tisch');
+  freunde.amTisch();
   if (!history.state || !history.state.tutto) history.pushState({ tutto: 'tisch' }, '');
   if (neu) melden.tu('tisch_neu');
   // Wer mit Namen in die Lobby kommt, sitzt gleich mit am Tisch.
@@ -433,8 +463,9 @@ async function verlassen() {
 // Tobi, 30.12.2026: „Lass mal in die app noch ne Knopf einbauen "Einen Freund einladen" oder so mit dem sie ihre
 // Freunde per WhatsApp einladen können.“ Ein Blatt, zwei Fälle: Sitzt man an einem Tisch (Lobby oder Partie),
 // geht der Link dieses Tischs hinaus – wer ihn antippt, sitzt mit am Tisch. Von der Startseite aus geht die
-// Adresse der App hinaus; wer gleich zusammen spielen will, macht von dort mit einem Tipp einen Tisch auf und hat
-// das Blatt mit dessen Link vor sich. WhatsApp bekommt den fertigen Text über wa.me (README „Freunde einladen“);
+// Adresse der App hinaus, seit t10 mit dem eigenen Freundeslink: Wer ihn antippt, hat die App und wird gefragt, ob er
+// in die Freundesliste möchte (js/freunde.js). Wer gleich zusammen spielen will, macht von dort mit einem Tipp einen
+// Tisch auf und hat das Blatt mit dessen Link vor sich. WhatsApp bekommt den fertigen Text über wa.me (README „Freunde einladen“);
 // „Anders teilen“ nimmt das Teilen-Menü des Handys, „Link kopieren“ geht immer, auch ohne Netz.
 const appAdresse = () => location.href.split('#')[0].split('?')[0];
 function einladungJetzt() {
@@ -445,12 +476,17 @@ function einladungJetzt() {
       wozu: 'Wer den Link antippt, sitzt gleich mit an diesem Tisch.',
     };
   }
+  // Der Freundeslink braucht einen Namen: Der andere soll sehen, wer ihn einlädt.
+  const alsFreund = !!ich.name && !!freunde.link;
   return {
-    titel: 'Freunde einladen', url: appAdresse(),
+    titel: 'Freunde einladen', url: alsFreund ? freundesLink(freunde.link, location.href) : appAdresse(),
     text: 'Lust auf eine Runde Tutto? Das Würfelspiel läuft direkt im Handy, ohne Anmeldung:',
-    wozu: 'Wer den Link antippt, hat die App und kann losspielen.',
+    wozu: alsFreund ? 'Wer den Link antippt, hat die App und kann in deine Freundesliste. Dann seht ihr gegenseitig eure Siege und wer gerade da ist.' : 'Wer den Link antippt, hat die App und kann losspielen.',
+    alsFreund,
   };
 }
+/** Der Link geht hinaus: Ab jetzt muss der Server wissen, wessen Freundeslink das ist. */
+const linkGehtHinaus = () => { if (einladungJetzt().alsFreund) freunde.linkVerschickt(); };
 beiBlatt('blatt-einladen', () => {
   const e = einladungJetzt();
   $('einladen-h').textContent = e.titel;
@@ -460,6 +496,7 @@ beiBlatt('blatt-einladen', () => {
   $('einladen-whatsapp').href = `https://wa.me/?text=${encodeURIComponent(`${e.text} ${e.url}`)}`;
   $('einladen-teilen').hidden = !navigator.share;
   $('einladen-gleich').hidden = !!(S && S.art === 'online');
+  profil.einladen();
 });
 $('einladen-tisch').addEventListener('click', async () => {
   schliesse();
@@ -467,15 +504,17 @@ $('einladen-tisch').addEventListener('click', async () => {
   await anTisch(neuerCode(), true);
   if (S && S.art === 'online' && ansicht === 'lobby') oeffne('blatt-einladen');
 });
-$('einladen-whatsapp').addEventListener('click', () => { setTimeout(schliesse, 300); });
+$('einladen-whatsapp').addEventListener('click', () => { linkGehtHinaus(); setTimeout(schliesse, 300); });
 $('einladen-teilen').addEventListener('click', async () => {
   const e = einladungJetzt();
+  linkGehtHinaus();
   try { await navigator.share({ title: 'Tutto', text: e.text, url: e.url }); schliesse(); } catch (err) {
     if (!err || err.name !== 'AbortError') toast('Teilen geht hier nicht. Nimm „Link kopieren“.');
   }
 });
 $('einladen-kopieren').addEventListener('click', async () => {
   const e = einladungJetzt();
+  linkGehtHinaus();
   try { await navigator.clipboard.writeText(e.url); schliesse(); toast('Link kopiert. Füg ihn in eine Nachricht ein.'); } catch { toast('Kopieren geht hier nicht. Halt den Link oben gedrückt.'); }
 });
 $('einladen-knopf').addEventListener('click', () => oeffne('blatt-einladen'));
@@ -619,11 +658,24 @@ $('lobby-zurueck').addEventListener('click', zurStartseite);
 
 // Schon beim Tippen merken: Wer danach gleich auf eine Einladung tippt, soll nicht noch einmal gefragt werden.
 $('name').addEventListener('input', () => { merkeName($('name').value); });
-$('name').addEventListener('change', () => { $('name').value = merkeName($('name').value); });
+$('name').addEventListener('change', () => {
+  $('name').value = merkeName($('name').value);
+  const tun = nachDemNamen;
+  if (ich.name && tun) { nachDemNamen = null; meldung(''); tun(); } else if (ich.name) freunde.abgleich();
+});
 // Das Feld bleibt stehen, bis die Startseite das nächste Mal gezeichnet wird: Würde es beim Verlassen sofort
 // zur Zeile, rutschte der Knopf darunter genau in dem Moment weg, in dem man ihn antippt.
 $('name').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { $('name').blur(); if (eingeladen) $('start-zurueck-knopf').click(); } });
 $('name-aendern').addEventListener('click', () => { renderName(true); $('name').focus(); $('name').select(); });
+/** Was gleich weitergeht, sobald der Name dasteht: ein Ja zu einer Freundschaft, nach dem die App erst fragen musste. */
+let nachDemNamen = null;
+function mitNamen(tun) {
+  if (ich.name) { tun(); return; }
+  schliesse();
+  if (ansicht !== 'start') return;
+  nachDemNamen = tun;
+  nameOderBitte();
+}
 function nameOderBitte() {
   const name = merkeName($('name').value);
   if (!name) { meldung('Trag erst deinen Namen ein – so sehen dich die anderen am Tisch.'); $('name').focus(); }
@@ -638,6 +690,8 @@ $('tisch-code-knopf').addEventListener('click', () => {
 });
 $('tisch-code-form').addEventListener('submit', (ev) => {
   ev.preventDefault();
+  const zeichen = freundAus($('tisch-code').value);
+  if (zeichen) { $('tisch-code').value = ''; $('tisch-code').blur(); meldung(''); oeffneFreundeslink(zeichen); return; }
   const code = codeAus($('tisch-code').value);
   if (!code) { meldung('Das ist keine Einladung. Füg den ganzen Link ein, den du bekommen hast.'); return; }
   if (nameOderBitte()) { $('tisch-code').value = ''; anTisch(code, false); }
@@ -654,7 +708,7 @@ $('start-zurueck-knopf').addEventListener('click', () => {
   if (t && t.code) anTisch(t.code, false);
 });
 $('start-vergessen').addEventListener('click', () => {
-  if (eingeladen) eingeladen = ''; else speicher.weg('tutto.tisch');
+  if (eingeladen) { eingeladen = ''; speicher.weg('tutto.eingeladen'); } else speicher.weg('tutto.tisch');
   nachholen = '';
   meldung('');
   renderStart();
@@ -732,9 +786,17 @@ function wuerfleBecher() {
 }
 $('becher').addEventListener('click', wuerfleBecher);
 
+/** Ein Freundeslink (…#freund=…): nachsehen, von wem er ist, und fragen. Ohne Netz bleibt er gemerkt, bis das geht. */
+function oeffneFreundeslink(zeichen) {
+  freunde.oeffneLink(zeichen).then((gut) => {
+    if (!gut) toast('Keine Verbindung. Sobald du Internet hast, siehst du, wer dich einlädt.');
+    else if (ansicht === 'spiel' && freunde.blick().link) oeffne('blatt-freunde');
+  });
+}
+
 /**
  * Eine Einladung steht hinter dem # der Adresse (…#tisch=abcd-efgh-jkmn). Sie wird gleich herausgenommen, damit
- * sie nicht liegen bleibt. #training kommt vom Kurzbefehl am App-Symbol (langer Druck) und führt an den Tisch
+ * sie nicht liegen bleibt. Ein Freundeslink (…#freund=…) führt an keinen Tisch, er bringt nur eine Frage mit. #training kommt vom Kurzbefehl am App-Symbol (langer Druck) und führt an den Tisch
  * gegen Bots: Ein angefangenes Spiel geht weiter, sonst beginnt eins mit der gemerkten Stufe.
  */
 function einladungAusAdresse() {
@@ -743,11 +805,22 @@ function einladungAusAdresse() {
     starteTraining(false);
     return true;
   }
+  const zeichen = freundAus(location.hash);
+  if (zeichen) {
+    history.replaceState(history.state, '', location.pathname + location.search);
+    oeffneFreundeslink(zeichen);
+    return false;                                // wo man war, geht es weiter; die Frage steht als Karte da
+  }
   const code = /tisch=/.test(location.hash) ? codeAus(location.hash) : '';
   if (!code) return false;
   history.replaceState(history.state, '', location.pathname + location.search);
   if (ich.name) anTisch(code, false);
-  else { beendeSitzung(); eingeladen = code; zeigeAnsicht('start'); renderStart(); $('name').focus(); }
+  else {
+    beendeSitzung();
+    eingeladen = code;
+    speicher.schreib('tutto.eingeladen', { code, z: Date.now() });
+    zeigeAnsicht('start'); renderStart(); $('name').focus();
+  }
   return true;
 }
 window.addEventListener('hashchange', einladungAusAdresse);
@@ -873,7 +946,8 @@ $('tobi-nein').addEventListener('click', () => {
 // eigene Worker die Seite hatte (beim allerersten Besuch gibt es noch keinen, ein Neuladen brächte nichts). Einmal je
 // Fassung, nicht je Sitzung (bis t6): Die installierte App bleibt tagelang dieselbe Sitzung, und jede weitere Fassung
 // kam dann erst beim übernächsten Öffnen.
-// Die App kommt danach dort wieder an, wo man war (tutto.ort).
+// Die App kommt danach dort wieder an, wo man war (tutto.ort). Tippt gerade jemand – seinen Namen, zu einer Einladung –,
+// wartet das Neuladen, bis er das Feld verlässt (t10): Sonst stünde da der halbe Name, und die Einladung wäre weg.
 function neueFassungHolen() {
   if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistration().then((r) => r && r.update()).catch(() => {});
 }
@@ -882,12 +956,16 @@ if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !(TE
   const hatteWorker = navigator.serviceWorker.controller?.scriptURL === eigenerWorker;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!hatteWorker) return;
-    try {
-      const schon = (sessionStorage.getItem('tutto.neugeladen') || '').split(',').filter(Boolean);
-      if (schon.includes(FASSUNG)) return;
-      sessionStorage.setItem('tutto.neugeladen', [...schon, FASSUNG].join());
-    } catch { return; }
-    location.reload();
+    const neuLaden = () => {
+      try {
+        const schon = (sessionStorage.getItem('tutto.neugeladen') || '').split(',').filter(Boolean);
+        if (schon.includes(FASSUNG)) return;
+        sessionStorage.setItem('tutto.neugeladen', [...schon, FASSUNG].join());
+      } catch { return; }
+      location.reload();
+    };
+    if (/^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName || '')) document.addEventListener('focusout', neuLaden, { once: true });
+    else neuLaden();
   });
   const anmelden = () => navigator.serviceWorker.register('./sw.js').catch(() => { /* dann ohne Offline-Betrieb */ });
   // Gleich nach einem Update startet die App erst, wenn index.html nachgesehen hat – dann kann „load“ schon vorbei sein.
@@ -902,13 +980,42 @@ if (TEST) TEST.zufall = setzeZufall;
 leisteFaerben();
 if (ich.name) speicherBehalten();
 melden.start({ fassung: FASSUNG, alsApp: laeuftAlsApp, name: () => ich.name, tobi: beiTobi });
+statistik.start();
+profil.start({
+  ich,
+  S: () => S,
+  ansicht: () => ansicht,
+  mitNamen,
+  hin(code) { schliesse(); anTisch(code, false); },
+  async amTisch(tun) {
+    schliesse();
+    if (!(S && S.art === 'online' && S.stand)) {
+      if (!nameOderBitte()) return;
+      await anTisch(neuerCode(), true);
+      if (!(S && S.art === 'online' && ansicht === 'lobby')) return;
+    }
+    tun();
+  },
+  klopft() { if (einst.vib !== 'aus' && navigator.vibrate) { try { navigator.vibrate([60, 60, 60]); } catch { /* egal */ } } },
+  safari: () => istApple() && !laeuftAlsApp(),
+});
+freunde.start({
+  name: () => ich.name,
+  werte: () => statistik.fuerFreunde(),
+  wo: () => (S && S.art === 'online' && S.stand && S.stand.phase !== 'lobby' ? (S.stand.phase === 'ende' ? 'ende' : 'tisch') : (wartet ? 'lobby' : (ansicht === 'spiel' ? 'training' : ansicht))),
+});
 renderStart();
 setTimeout(frageWennFrei, TEST ? 30 : 1200);
 if (!einladungAusAdresse()) {
   const ort = speicher.lies('tutto.ort');
   const t = speicher.lies('tutto.tisch');
+  // Eine Einladung, bei der die App neu geladen hat, bevor es an den Tisch ging.
+  const e = speicher.lies('tutto.eingeladen'), code = e && Date.now() - e.z < 3600000 ? codeAus(e.code) : '';
+  if (code && !ich.name) { eingeladen = code; renderStart(); }
   if (ort === 'tisch' && t && t.code && ich.name) anTisch(t.code, false);
   else if (ort === 'training') starteTraining(false);
+  else if (code && ich.name) anTisch(code, false);
+  else if (gehtVonSelbst(t) && ich.name) { merkeFuerSpaeter(t.code); holeNach(); }
 }
 
 // Bis hierher gekommen: Diese Fassung läuft. Ab jetzt entscheidet die App selbst, wann sie neu lädt (index.html).

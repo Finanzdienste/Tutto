@@ -1,7 +1,8 @@
 /*
  * Der Tisch (js/tisch.js) für sich: Bots mit Stufen, wer sie einstellen darf, was mit der Stufe passiert, wenn
  * jemand einen Bot ablöst oder einer für einen Menschen einspringt – und dass Tische aus älteren Fassungen (ohne
- * Stufe) weiterlaufen. Den Rest des Tischs spielt tests/test-sitzung.mjs mit mehreren Handys durch.
+ * Stufe) weiterlaufen. Dazu die Ergebnisse der letzten Partien, an denen die Statistik mitzählt. Den Rest des Tischs
+ * spielt tests/test-sitzung.mjs mit mehreren Handys durch.
  */
 import { check, gleich, fertig, fester } from './pruefen.mjs';
 import { neuerTisch, trainingsTisch, tu, lage, stufeVon, Regelfehler, BOT_STUFEN, BOT_NAMEN, STUFEN_NAME, STUFE_NEU, FORMAT } from '../js/tisch.js';
@@ -71,6 +72,27 @@ gleich('das Format ist dasselbe geblieben – ältere Apps können mit am Tisch 
   check('ist sie weg, würfelt der Bot ihr Feuerwerk zu Ende: 150 Punkte, der Nächste ist dran', weg.stand.spiel.stand[1] === 150 && weg.stand.spiel.dran === 2, weg.stand.spiel.stand);
   const vomBot = ziehen(dran(partie, 2), TOBI, 'botzug');
   check('das Feuerwerk eines Bots läuft weiter von selbst durch', vomBot.stand.spiel.stand[2] === 150 && vomBot.stand.spiel.dran === 0);
+}
+
+// ---------- Die Ergebnisse der letzten Partien bleiben am Tisch (t10) ----------
+{
+  /** Macht aus der laufenden Partie eine, die gerade zu Ende ging. */
+  const zuEnde = (stand, punkte, sieger) => { const x = JSON.parse(JSON.stringify(stand)); x.phase = 'ende'; Object.assign(x.spiel, { stand: punkte, zug: null, ende: { sieger, art: 'punkte' } }); return x; };
+  const ids = partie.plaetze.map((p) => p.id);
+  check('solange eine Partie läuft oder ihr Ergebnis daliegt, steht nichts unter „fertig“', !('fertig' in partie) && !('fertig' in zuEnde(partie, [6000, 100, 200], [0])));
+  let x = macht(zuEnde(partie, [6000, 100, 200], [0]), { art: 'nochmal' });
+  gleich('nochmal: Das Ergebnis bleibt – Nummer, wer dabei war, Punkte, Sieger', x.fertig.map((f) => [f.nr, f.wer, f.punkte, f.sieger]), [[partie.partie, ids, [6000, 100, 200], [0]]]);
+  check('… mit der Zeit in Sekunden', Math.abs(x.fertig[0].z - Date.now() / 1000) < 5 && Number.isInteger(x.fertig[0].z));
+  x = macht(zuEnde(x, [50, 6100, 6100], [1, 2]), { art: 'lobby' });
+  gleich('zurück in die Lobby: auch', x.fertig.map((f) => [f.nr, f.sieger]), [[1, [0]], [2, [1, 2]]]);
+  check('in die Lobby mitten in einer Partie: Ohne Ergebnis kommt nichts dazu', macht(partie, { art: 'lobby' }).fertig === undefined);
+  x = macht(x, { art: 'start' });
+  for (let i = 0; i < 8; i++) x = macht(zuEnde(x, [6000, i, i], [0]), { art: 'nochmal' });
+  gleich('es bleiben die letzten fünf', x.fertig.map((f) => f.nr), [6, 7, 8, 9, 10]);
+  // Der größte Tisch, den es geben kann, muss noch durch die Grenze des Servers passen (12.000 Zeichen).
+  const gross = { ...x, plaetze: Array.from({ length: 6 }, (y, i) => ({ id: `p${'x'.repeat(38)}${i}`, name: 'M'.repeat(14), art: 'mensch', auto: true, weg: true, siege: 999, freund: 'f'.repeat(24) })), wids: Array(20).fill('x'.repeat(10)) };
+  gross.fertig = Array.from({ length: 5 }, (y, i) => ({ nr: 99999 + i, z: 1798700000, wer: gross.plaetze.map((p) => p.id), punkte: Array(6).fill(12345), sieger: [0, 1, 2, 3, 4, 5] }));
+  check('auch der vollste Tisch bleibt weit unter der Grenze des Servers', JSON.stringify(gross).length < 6000, JSON.stringify(gross).length);
 }
 
 // ---------- Allein: ein bis drei Bots ----------

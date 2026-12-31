@@ -147,7 +147,8 @@ await s.click('#blatt-bots [data-zu]');
 // ---------- Letzter Zug und Ende ----------
 const { stand } = trainingsTisch({ id: 'pxxxxxxxxxxxxxxx', name: 'Du' }, 1);
 Object.assign(stand.spiel, { stand: [5900, 2000], dran: 0, runde: 7, zugNr: 14 });
-await s.evaluate((d) => { localStorage.setItem('tutto.training', JSON.stringify(d)); localStorage.setItem('tutto.coach', JSON.stringify({ verlauf: [], zeige: -1, bilanz: { spiele: 4, siege: 1, entscheidungen: 10, optimal: 8 }, gezaehlt: false })); }, { stand, naechsterStarter: 0 });
+// Ein Handy, das zuletzt eine Fassung vor t10 hatte: Die Bilanz steht noch beim Coach, eine Statistik gibt es nicht.
+await s.evaluate((d) => { localStorage.removeItem('tutto.statistik'); localStorage.setItem('tutto.training', JSON.stringify(d)); localStorage.setItem('tutto.coach', JSON.stringify({ verlauf: [], zeige: -1, bilanz: { spiele: 4, siege: 1, entscheidungen: 10, optimal: 8 }, gezaehlt: false })); }, { stand, naechsterStarter: 0 });
 await s.reload();
 await gibVor(s, [K('200'), ...W(1, 2, 2, 3, 3, 4)]);
 await gegenBots(s, { weiter: true });
@@ -161,7 +162,7 @@ check('Ende: Coach-Zahlen, „Neues Spiel“, keine Lobby', await s.locator('#en
 await s.click('#blatt-ende [data-zu]');
 check('nach dem Schließen: Ergebnis steht da und lässt sich wieder öffnen', /Du gewinnst/.test(await text(s, '#warte')) && await s.locator('#warte-knopf').isVisible());
 await s.click('#menue-knopf');
-check('Bilanz: ein Spiel und ein Sieg mehr', (await text(s, '#bil-spiele')) === '5' && (await text(s, '#bil-siege')) === '2');
+check('Bilanz: die von vor t10 ist da, und ein Spiel und ein Sieg mehr', (await text(s, '#bil-spiele')) === '5' && (await text(s, '#bil-siege')) === '2');
 // Karte und Wurf des neuen Spiels stehen fest – sonst könnte ein Feuerwerk von selbst Punkte bringen, bevor
 // der Test hinsieht. Diesmal fängst du an (der Bot hatte das vorige Spiel begonnen).
 await gibVor(s, [K('200'), ...W(1, 2, 2, 3, 3, 4)]);

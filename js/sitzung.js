@@ -92,6 +92,8 @@ export class TrainingSitzung extends Basis {
     if (d && istTrainingsStand(d.stand)) {
       this.stand = d.stand;
       this.stand.plaetze[0].id = this.ich.id;
+      // Ein Spiel von vor t10 hat noch keine Nummer. Ist es schon vorbei, steckt es in der alten Bilanz: nicht noch einmal zählen.
+      if (!this.stand.nr) this.stand.nr = this.stand.phase === 'ende' ? 'alt' : zufallsText(8);
       this.naechsterStarter = Number.isInteger(d.naechsterStarter) && d.naechsterStarter >= 0 ? d.naechsterStarter : 0;
       this.melde('stand');
       this.melde('sprung');
@@ -104,6 +106,7 @@ export class TrainingSitzung extends Basis {
   neuesSpiel() {
     const n = this.bots + 1;
     const { stand, bilder } = trainingsTisch(this.ich, this.naechsterStarter % n, this.stufe, this.bots);
+    stand.nr = zufallsText(8);                       // daran zählt die Statistik jedes Spiel genau einmal (js/statistik.js)
     this.naechsterStarter = (this.naechsterStarter % n + 1) % n;
     this.stand = stand;
     this.bot = neuerBot();
@@ -176,18 +179,22 @@ export class TutorialSitzung extends TrainingSitzung {
 // ---------- Online ----------
 
 const TAKT = { lobby: 1500, dran: 3000, spiel: 1000, ende: 2500, ruhe: 30000 };
+/** Die Zeichen so vieler letzter Änderungen trägt der Stand mit (rechne). Bis t9 waren es acht; ein Feuerwerk von Hand hat mehr. */
+const ZEICHEN = 20;
 
 export class OnlineSitzung extends Basis {
   /**
    * server: {neu, lesen, schreiben} (js/netz.js). tempo: Faktor für alle Wartezeiten (Tests laufen schneller).
+   * freund(): die eigene Kennung für die Freundesliste (js/freunde.js), sobald es sie gibt.
    */
-  constructor({ code, ich, server, tempo = 1 }) {
+  constructor({ code, ich, server, tempo = 1, freund = null }) {
     super();
     this.art = 'online';
     this.code = code;
     this.ich = ich;
     this.server = server;
     this.tempo = tempo;
+    this.freund = freund || (() => '');
     this.version = 0;
     this.bildNr = 0;
     this.auftraege = [];
@@ -205,7 +212,7 @@ export class OnlineSitzung extends Basis {
 
   /** Macht einen neuen Tisch auf (das Handy ist Gastgeber) und setzt sich daran. */
   async oeffneNeu() {
-    const stand = neuerTisch(this.ich);
+    const stand = this.mitKennung(neuerTisch(this.ich));
     const r = await this.server.neu(this.code, this.ich.id, stand);
     this.stand = stand;
     this.version = r.version;
@@ -232,9 +239,16 @@ export class OnlineSitzung extends Basis {
   tu(a) {
     return new Promise((ok, fehler) => {
       if (this.zu || this.status === 'weg' || this.status === 'veraltet') { fehler(new Regelfehler('Dieser Tisch ist nicht mehr erreichbar.')); return; }
-      this.auftraege.push({ a, ok, fehler, fertig: null, versuche: 0 });
+      // Eine Karte und eine Auswahl gelten nur für den Zug, für den sie getippt wurden (schreibeAuftrag).
+      this.auftraege.push({ a, ok, fehler, fertig: null, versuche: 0, zug: a.art === 'karte' || a.art === 'wahl' ? this.zugJetzt() : '' });
       this.wecke();
     });
+  }
+
+  /** Welcher Zug gerade läuft: Partie und Nummer. */
+  zugJetzt() {
+    const s = this.stand && this.stand.spiel;
+    return s ? `${this.stand.partie}|${s.zugNr}` : '';
   }
 
   frei(ist) {
@@ -398,12 +412,20 @@ export class OnlineSitzung extends Basis {
     return meins ? 'meins' : 'anders';
   }
 
+  /** An den eigenen Platz gehört die Kennung für die Freundesliste: Nur so kann einen jemand am Tisch fragen. */
+  mitKennung(stand) {
+    const p = stand.plaetze[platzVon(stand, this.ich.id)], k = this.freund();
+    if (p && k) p.freund = k;
+    return stand;
+  }
+
   rechne(a, eigen) {
     const erg = tu(this.stand, a, { ich: this.ich.id, bot: this.bot });
-    // Das Zeichen dieser Änderung. Der Stand trägt die letzten acht mit, damit ein Handy seine Änderung auch
-    // dann wiedererkennt, wenn inzwischen schon der Nächste geschrieben hat.
+    this.mitKennung(erg.stand);
+    // Das Zeichen dieser Änderung. Der Stand trägt die letzten zwanzig mit, damit ein Handy seine Änderung auch
+    // dann wiedererkennt, wenn inzwischen schon andere geschrieben haben.
     const wid = zufallsText(10);
-    erg.stand.wids = (Array.isArray(this.stand.wids) ? this.stand.wids.slice(-7) : []).concat([wid]);
+    erg.stand.wids = (Array.isArray(this.stand.wids) ? this.stand.wids.slice(1 - ZEICHEN) : []).concat([wid]);
     // Mehr als 80 Bilder nimmt der Server nicht (ein Feuerwerk mit einem Dutzend Tuttos): die letzten behalten.
     return { stand: erg.stand, bilder: erg.bilder.slice(-80), version: this.version, eigen, wid };
   }
@@ -428,6 +450,13 @@ export class OnlineSitzung extends Basis {
       this.auftraege.shift();
       x.ok({ bilder: wie === 'ok' ? x.fertig.bilder : [] });
     } else if (wie === 'anders') {
+      if (x.zug && x.zug !== this.zugJetzt()) {
+        // Der Zug ist längst vorbei: Die Änderung war angekommen, nur die Antwort nicht, und danach ist so viel passiert,
+        // dass ihr Zeichen aus dem Stand gefallen ist – oder ein Bot ist eingesprungen. Für den nächsten Zug gilt sie nicht.
+        this.auftraege.shift();
+        x.ok({ bilder: [] });
+        return;
+      }
       x.fertig = null;                               // auf dem neuen Stand noch einmal rechnen
       if (++x.versuche > 5) {
         this.auftraege.shift();

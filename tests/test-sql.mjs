@@ -1,6 +1,7 @@
 /*
  * Tut supabase/tutto.sql, was die App von ihm erwartet – und kommt wirklich niemand an die Tabellen?
- * Läuft gegen ein echtes Postgres (tests/datenbank.mjs), als Rolle anon wie die App.
+ * Läuft gegen ein echtes Postgres (tests/datenbank.mjs), als Rolle anon wie die App. Die Freundesliste hat einen eigenen
+ * Test (test-sql-freunde.mjs); ihre Rechte stehen hier bei den anderen.
  */
 import { check, gleich, fertig } from './pruefen.mjs';
 import { neueDatenbank } from './datenbank.mjs';
@@ -170,7 +171,7 @@ await D.sql("delete from tutto_geraet where geraet like 'neu%'");
 const nutzungVorher = (await zeilen('tutto_nutzung')).length;
 
 // ---- Rechte: nur die Funktionen der App, und nur für anon
-for (const tab of ['tutto_tisch', 'tutto_da', 'tutto_geraet', 'tutto_nutzung', 'tutto_tun', 'tutto_tage', 'tutto_gezaehlt']) {
+for (const tab of ['tutto_tisch', 'tutto_da', 'tutto_geraet', 'tutto_nutzung', 'tutto_tun', 'tutto_tage', 'tutto_gezaehlt', 'tutto_profil', 'tutto_freund', 'tutto_einladung']) {
   for (const rolle of ['anon', 'authenticated', 'service_role']) {
     let zu = false;
     await D.sql(`set role ${rolle}`);
@@ -184,6 +185,11 @@ for (const [name, params] of [['tutto_raum', { p_code: CODE }], ['tutto_wer', { 
   r = await ruf(name, params);
   check(`Helfer ${name} ist von außen zu`, r.status !== 200, r);
 }
+// Was wer aufrufen darf, sagt die Datenbank auch selbst: anon genau die zehn Funktionen der App, alle anderen Rollen keine.
+const RUFT = ['tutto_freund_link', 'tutto_freund_tun', 'tutto_freunde', 'tutto_freunde_weg', 'tutto_lesen', 'tutto_melden', 'tutto_neu', 'tutto_schreiben', 'tutto_vergessen', 'tutto_zaehlen'];
+const darf = async (rolle) => (await D.sql("select proname from pg_proc where proname like 'tutto\\_%' and has_function_privilege($1, oid, 'execute') order by proname", [rolle])).rows.map((f) => f.proname);
+gleich('anon darf genau die Funktionen aufrufen, die die App braucht', await darf('anon'), RUFT);
+gleich('… authenticated und service_role keine', [await darf('authenticated'), await darf('service_role')], [[], []]);
 for (const rolle of ['authenticated', 'service_role']) {
   r = await D.ruf('tutto_lesen', { p_code: CODE, p_wer: KIM }, rolle);
   check(`tutto_lesen nur für anon, nicht für ${rolle}`, r.status !== 200);
@@ -193,9 +199,9 @@ for (const rolle of ['authenticated', 'service_role']) {
   check(`tutto_zaehlen nur für anon, nicht für ${rolle}`, r.status !== 200);
 }
 const funktionen = (await D.sql("select proname, prosecdef, proconfig from pg_proc where proname like 'tutto\\_%' order by proname")).rows;
-gleich('genau diese Funktionen', funktionen.map((f) => f.proname), ['tutto_blick', 'tutto_lesen', 'tutto_melden', 'tutto_neu', 'tutto_partie_zaehlen', 'tutto_pruefe_stand', 'tutto_raum', 'tutto_schreiben', 'tutto_vergessen', 'tutto_wer', 'tutto_zaehlen']);
+gleich('genau diese Funktionen', funktionen.map((f) => f.proname), [...RUFT, 'tutto_blick', 'tutto_freunde_zahl', 'tutto_freundesblick', 'tutto_link_hash', 'tutto_partie_zaehlen', 'tutto_profil_nr', 'tutto_pruefe_stand', 'tutto_raum', 'tutto_wer', 'tutto_werte'].sort());
 check('alle mit festem Suchpfad', funktionen.every((f) => (f.proconfig || []).some((c) => c.startsWith('search_path='))));
-gleich('mit den Rechten des Besitzers laufen nur die, die die App ruft, und der Zähler am Tisch', funktionen.filter((f) => f.prosecdef).map((f) => f.proname), ['tutto_lesen', 'tutto_melden', 'tutto_neu', 'tutto_partie_zaehlen', 'tutto_schreiben', 'tutto_vergessen', 'tutto_zaehlen']);
+gleich('mit den Rechten des Besitzers laufen nur die, die die App ruft, und der Zähler am Tisch', funktionen.filter((f) => f.prosecdef).map((f) => f.proname), [...RUFT, 'tutto_partie_zaehlen'].sort());
 check('in der Tabelle steht nicht der Code, sondern sein Hash', (await D.sql('select tisch from tutto_tisch')).rows.every((z) => /^[0-9a-f]{64}$/.test(z.tisch)));
 
 // ---- die Datei lässt sich noch einmal einspielen, die Tische bleiben

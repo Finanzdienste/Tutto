@@ -73,8 +73,8 @@ offline funktionieren.“ Das gilt für jede Änderung und jede neue Funktion:
 ## Das Projekt
 Tutto ist eine PWA für Tobi, seine Familie und Freunde: das Würfel- und Kartenspiel Tutto, jeder am eigenen Handy
 (Online-Tisch über Supabase, zwei bis sechs Plätze, freie Plätze spielen Bots), oder allein gegen ein bis drei Bots
-(drei Stufen; im Code „Training“), dazu ein Tutorial. Nur auf Tobis eigenen Geräten bewertet gegen einen Bot ein
-Coach jede Entscheidung mit einem Solver. Live unter
+(drei Stufen; im Code „Training“), dazu ein Tutorial, eine Freundesliste mit Rangliste und eine Statistik (beides ohne
+Anmeldung). Nur auf Tobis eigenen Geräten bewertet gegen einen Bot ein Coach jede Entscheidung mit einem Solver. Live unter
 https://finanzdienste.github.io/Tutto/ – GitHub Pages baut von `main`. Vanilla-ES-Module ohne Build.
 Inoffizielle Umsetzung, eigene Gestaltung; das Spiel ist von Abacusspiele. Regeln, Online-Tisch, Solver und
 Aufbau stehen ausführlich in README.md: vor größeren Änderungen den passenden Abschnitt lesen.
@@ -128,8 +128,16 @@ Aufbau stehen ausführlich in README.md: vor größeren Änderungen den passende
   jede Zahl in den Texten nach; ein Text hat bei 360 Pixeln höchstens drei Zeilen. Ändert sich ein Knopf oder ein
   Handgriff am Spieltisch, passt vielleicht ein Schritt nicht mehr.
 - Einladen (README „Freunde einladen“): Zu WhatsApp geht nur der Link `wa.me/?text=…`; keine Kontakte, keine Nummern.
-  In dem Text steht nie mehr als die Adresse der App oder der Link an den Tisch.
-- Was vom Tisch kommt, ist fremde Eingabe: Namen nur als Text (`textContent`), Würfel nur über `wuerfelSVG`
+  In dem Text steht nie mehr als die Adresse der App – mit dem eigenen Freundeslink dahinter – oder der Link an den Tisch.
+- Freundesliste (README „Freundesliste“): ohne Anmeldung, und so soll es bleiben – Tobis Einladung an die Familie
+  verspricht es. Der geheime Schlüssel (`tutto.freunde`, Feld `s`) geht nur an den Server, nie in einen Link, den Stand
+  eines Tischs oder ein Log. Kennung und Link-Zeichen rechnen `js/freunde.js` und `supabase/tutto.sql` gleich aus: Wer
+  daran etwas ändert, trennt alle Freunde. Beim Server liegt nichts, bevor jemand fragt, Ja sagt oder seinen Link
+  verschickt. Sehen Freunde mehr als bisher, müssen die Sätze in `#blatt-freunde`, `WAS_FREUNDE_SEHEN` (js/profil.js)
+  und die Frage `#blatt-tobi` das sagen.
+- Statistik (README „Statistik“): Gemerkt sind Partien, alles andere rechnet `summen()` daraus – keine zweite Summe
+  irgendwo mitführen. Einträge alter Fassungen (`tutto.statistik`) müssen lesbar bleiben.
+- Was vom Tisch oder von Freunden kommt, ist fremde Eingabe: Namen nur als Text (`textContent`), Würfel nur über `wuerfelSVG`
   (begrenzt auf 1 bis 6), Karten nur über die bekannten Kennungen. `tests/test-app.mjs` prüft das grob.
 - Gestaltung „Spieltisch“ (Kommentar oben in css/tutto.css, README „Gestaltung“; Tobi, 30.12.2026: „alles soll so
   richtig smooth und gut durchdesigned sein“): Was man anfasst, hat unten eine Kante; laut ist nur der Filz; Gold

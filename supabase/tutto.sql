@@ -1,4 +1,4 @@
--- Tutto – Online-Tische (und weiter unten: Nutzung für Tobis Übersicht „Meine Apps“)
+-- Tutto – Online-Tische (und weiter unten: Nutzung für Tobis Übersicht „Meine Apps“, danach die Freundesliste)
 --
 -- Supabase-Projekt vjyohppohmvhhxgwouti (dasselbe wie Freizeit, Boxenstopp und Meine Apps). Eingespielt wird
 -- diese Datei über den Supabase-Connector als Migration, nachdem tests/test-sql.mjs grün ist. Sie lässt sich
@@ -457,6 +457,363 @@ revoke all on function tutto_melden(text, text, text, boolean, jsonb, jsonb), tu
 grant execute on function tutto_melden(text, text, text, boolean, jsonb, jsonb), tutto_vergessen(text), tutto_zaehlen(jsonb)
   to anon;
 -- Ende Nutzung
+-- ============================================================================================================
+
+-- ============================================================================================================
+-- Freunde (Tutto t10, 31.12.2026)
+--
+-- Tobi: „Lass doch machen dass man auch ne Freundesliste haben kann und dass Siege usw getrackt werden und so“.
+--
+-- Auch dafür gibt es keine Konten. Jedes Handy hat einen geheimen Schlüssel (32 Zeichen, js/freunde.js), den nur es
+-- selbst kennt; er steht nirgends in der Datenbank. Aus ihm rechnen Handy und Server zwei Dinge gleich aus:
+--   nr     die Kennung, unter der einen andere kennen. Sie steht am Platz im Stand eines Tischs. Wer sie kennt, kann
+--          fragen, ob man befreundet sein möchte – mehr nicht.
+--   link   das Zeichen im Freundeslink (…/Tutto/#freund=…). Wer ihn antippt und Ja sagt, ist befreundet. In der
+--          Datenbank liegt davon nur der Hash.
+-- Jede Funktion will den Schlüssel: Ohne ihn liest und ändert hier niemand etwas.
+--
+-- Was hier liegt, und wer es sieht:
+--   tutto_profil     Name, Siege und Rekorde (nur Zahlen, tutto_werte), wann zuletzt offen. Es entsteht erst, wenn
+--                    jemand die Freundesliste benutzt: fragt, Ja sagt oder seinen Link verschickt. Zu sehen bekommen
+--                    es nur Freunde – den Namen allein auch, wen man fragt und wer den Link hat.
+--   tutto_freund     je Paar eine Zeile: gefragt, befreundet oder abgelehnt. Wer abgelehnt wird, erfährt das nicht; wer
+--                    entfernt wird, sieht den anderen nur nicht mehr. Seine nächste Frage kommt in beiden Fällen nicht an.
+--   tutto_einladung  „Kim lädt dich an den Tisch ein“, mit dem Code des Tischs. Gilt drei Stunden und nur unter Freunden.
+-- Wer nur nachsieht, ob ihn jemand gefragt hat, hinterlässt nichts.
+--
+-- Die Siege zählt das Handy (js/statistik.js), der Server prüft nur, dass es Zahlen sind. Wer schummeln will, kann
+-- das – wie am Küchentisch.
+--
+-- Grenzen: 2.000 Profile, 200 neue am Tag; je Profil 100 Freunde, 30 offene Fragen (gestellt wie bekommen); keine
+-- neue Frage mehr, wenn 20.000 Paare in der Tabelle stehen.
+-- Aufgeräumt wird, sobald ein neues Profil dazukommt: Profile nach 400 Tagen ohne Lebenszeichen, Fragen nach 60 Tagen.
+
+create table if not exists tutto_profil (
+  nr       text primary key,
+  link     text not null unique,                -- Hash des Zeichens im Freundeslink
+  wer      text not null,
+  werte    jsonb not null default '{}'::jsonb,  -- Siege und Rekorde, so wie tutto_werte sie durchlässt
+  wo       text not null default '',            -- 'tisch': spielt gerade mit anderen
+  angelegt timestamptz not null default now(),
+  zuletzt  timestamptz not null default now()
+);
+create table if not exists tutto_freund (
+  a    text not null,                           -- die kleinere der beiden Kennungen …
+  b    text not null,                           -- … und die größere: je Paar genau eine Zeile
+  von  text,                                    -- wer gefragt hat
+  nein text,                                    -- wer abgelehnt oder den anderen entfernt hat
+  seit timestamptz,                             -- befreundet seit (leer: nicht befreundet)
+  zeit timestamptz not null default now(),
+  primary key (a, b),
+  check (a < b)
+);
+create index if not exists tutto_freund_b on tutto_freund (b);
+create table if not exists tutto_einladung (
+  an   text not null references tutto_profil (nr) on delete cascade,
+  von  text not null references tutto_profil (nr) on delete cascade,
+  code text not null,
+  zeit timestamptz not null default now(),
+  primary key (an, von)
+);
+create index if not exists tutto_einladung_von on tutto_einladung (von);
+comment on table tutto_profil is 'Tutto t10: wer die Freundesliste benutzt – Name, Siege und Rekorde, zuletzt offen. Lesen nur über die Funktionen, nur Freunde.';
+comment on table tutto_freund is 'Tutto t10: je Paar eine Zeile – gefragt, befreundet oder abgelehnt.';
+comment on table tutto_einladung is 'Tutto t10: Einladungen unter Freunden an einen Tisch, drei Stunden gültig.';
+
+alter table tutto_profil enable row level security;
+alter table tutto_freund enable row level security;
+alter table tutto_einladung enable row level security;
+
+drop function if exists tutto_freunde(text, text, jsonb, text);
+drop function if exists tutto_freund_tun(text, text, text, text);
+drop function if exists tutto_freund_link(text, text, boolean);
+drop function if exists tutto_freunde_weg(text);
+drop function if exists tutto_freundesblick(text);
+drop function if exists tutto_freunde_zahl(text);
+drop function if exists tutto_profil_nr(text);
+drop function if exists tutto_link_hash(text);
+drop function if exists tutto_werte(jsonb);
+
+-- Fünf Helfer, von außen nicht aufrufbar.
+
+-- Aus dem Schlüssel die Kennung – oder 'ungültiger Schlüssel'.
+create or replace function tutto_profil_nr(p_schluessel text)
+returns text
+language plpgsql immutable set search_path = public, pg_temp as $$
+begin
+  if p_schluessel is null or p_schluessel !~ '^[a-z0-9]{32}$' then
+    raise exception 'ungültiger Schlüssel';
+  end if;
+  return left(encode(sha256(convert_to('tutto-freund:' || p_schluessel, 'UTF8')), 'hex'), 24);
+end $$;
+
+-- Was von einem Freundeslink in der Tabelle steht.
+create or replace function tutto_link_hash(p_link text)
+returns text
+language sql immutable set search_path = public, pg_temp as $$
+  select encode(sha256(convert_to('tutto-link:' || p_link, 'UTF8')), 'hex')
+$$;
+
+-- Siege und Rekorde, wie sie ein Handy schickt: Es bleiben nur bekannte Felder mit ganzen Zahlen und die letzten
+-- zehn Ränge. Fehler: 'Werte zu groß'.
+create or replace function tutto_werte(p_werte jsonb)
+returns jsonb
+language plpgsql immutable set search_path = public, pg_temp as $$
+declare
+  v jsonb := '{}'::jsonb;
+  k text;
+begin
+  if p_werte is null or jsonb_typeof(p_werte) <> 'object' or length(p_werte::text) > 1000 then
+    raise exception 'Werte zu groß';
+  end if;
+  foreach k in array array['p', 's', 'bp', 'bs', 'stand', 'zug', 'tutto', 'serie', 'laengste'] loop
+    if jsonb_typeof(p_werte -> k) = 'number' then
+      v := v || jsonb_build_object(k, floor(least(1000000, greatest(0, (p_werte ->> k)::numeric)))::integer);
+    end if;
+  end loop;
+  if jsonb_typeof(p_werte -> 'zuletzt') = 'array' then
+    v := v || jsonb_build_object('zuletzt', coalesce((
+      select jsonb_agg(z.wert order by z.platz)
+      from (select x.wert, x.platz from jsonb_array_elements(p_werte -> 'zuletzt') with ordinality as x(wert, platz)
+            where x.wert in ('1', '2', '3', '4', '5', '6') order by x.platz desc limit 10) z), '[]'::jsonb));
+  end if;
+  return v;
+end $$;
+
+-- Wie viele Freunde jemand hat.
+create or replace function tutto_freunde_zahl(p_nr text)
+returns bigint
+language sql stable set search_path = public, pg_temp as $$
+  select count(*) from tutto_freund where (a = p_nr or b = p_nr) and seit is not null
+$$;
+
+-- Alles, was jemand von der Freundesliste zu sehen bekommt: seine Freunde, wer ihn fragt, wen er gefragt hat und wer
+-- ihn gerade an einen Tisch einlädt (nur solange dort in den letzten zehn Minuten jemand war).
+create or replace function tutto_freundesblick(p_nr text)
+returns jsonb
+language sql stable set search_path = public, pg_temp as $$
+  select jsonb_build_object(
+    'nr', p_nr,
+    'profil', exists (select 1 from tutto_profil where nr = p_nr),
+    'freunde', coalesce((
+      select jsonb_agg(jsonb_build_object('nr', p.nr, 'wer', p.wer, 'werte', p.werte, 'da', p.zuletzt > now() - interval '75 seconds', 'wo', p.wo) order by p.wer, p.nr)
+      from tutto_freund f join tutto_profil p on p.nr = case when f.a = p_nr then f.b else f.a end
+      where (f.a = p_nr or f.b = p_nr) and f.seit is not null), '[]'::jsonb),
+    'anfragen', coalesce((
+      select jsonb_agg(jsonb_build_object('nr', p.nr, 'wer', p.wer) order by f.zeit, p.nr)
+      from tutto_freund f join tutto_profil p on p.nr = f.von
+      where (f.a = p_nr or f.b = p_nr) and f.von <> p_nr and f.seit is null and f.nein is null and f.zeit > now() - interval '60 days'), '[]'::jsonb),
+    'gefragt', coalesce((
+      select jsonb_agg(case when f.a = p_nr then f.b else f.a end order by f.zeit)
+      from tutto_freund f
+      where (f.a = p_nr or f.b = p_nr) and f.von = p_nr and f.seit is null and f.zeit > now() - interval '60 days'), '[]'::jsonb),
+    'einladungen', coalesce((
+      select jsonb_agg(jsonb_build_object('nr', e.von, 'wer', p.wer, 'code', e.code, 'phase', t.stand ->> 'phase',
+                                          'sitzen', case when jsonb_typeof(t.stand -> 'plaetze') = 'array' then jsonb_array_length(t.stand -> 'plaetze') else 0 end) order by e.zeit desc, e.von)
+      from tutto_einladung e join tutto_profil p on p.nr = e.von join tutto_tisch t on t.tisch = tutto_raum(e.code)
+      where e.an = p_nr and e.zeit > now() - interval '3 hours'
+        and exists (select 1 from tutto_da d where d.tisch = t.tisch and d.zuletzt > now() - interval '10 minutes')), '[]'::jsonb))
+$$;
+
+-- Die vier Funktionen, die die App aufruft.
+
+-- Nachsehen, wie es in der Freundesliste steht. Mit Namen (p_wer) legt es dabei das eigene Profil an oder bringt es auf
+-- den neuesten Stand: Name, Siege und Rekorde, dass die App gerade offen ist und ob man am Tisch sitzt. Ohne Namen
+-- wird nur nachgesehen. Fehler: 'ungültiger Schlüssel', 'Name fehlt', 'Werte zu groß', 'zu viele Profile',
+-- 'zu viele neue Profile'.
+create or replace function tutto_freunde(p_schluessel text, p_wer text default null, p_werte jsonb default null, p_wo text default null)
+returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_nr text := tutto_profil_nr(p_schluessel);
+  v_wer text;
+  v_wo text := case when p_wo = 'tisch' then 'tisch' else '' end;
+begin
+  if p_wer is not null then
+    v_wer := btrim(left(btrim(regexp_replace(p_wer, '[[:cntrl:][:space:]]+', ' ', 'g')), 14));
+    if v_wer = '' then
+      raise exception 'Name fehlt';
+    end if;
+    update tutto_profil
+      set wer = v_wer, werte = case when p_werte is null then werte else tutto_werte(p_werte) end, wo = v_wo, zuletzt = now()
+      where nr = v_nr;
+    if not found then
+      delete from tutto_profil where zuletzt < now() - interval '400 days';
+      delete from tutto_freund f
+        where (f.seit is null and f.nein is null and f.zeit < now() - interval '60 days')
+           or (f.seit is null and f.zeit < now() - interval '400 days')
+           or (f.seit is not null and (not exists (select 1 from tutto_profil where nr = f.a) or not exists (select 1 from tutto_profil where nr = f.b)));
+      if (select count(*) from tutto_profil) >= 2000 then
+        raise exception 'zu viele Profile';
+      end if;
+      if (select count(*) from tutto_profil where angelegt > now() - interval '1 day') >= 200 then
+        raise exception 'zu viele neue Profile';
+      end if;
+      insert into tutto_profil (nr, link, wer, werte, wo)
+        values (v_nr, tutto_link_hash(left(encode(sha256(convert_to('tutto-einladen:' || p_schluessel, 'UTF8')), 'hex'), 20)),
+                v_wer, case when p_werte is null then '{}'::jsonb else tutto_werte(p_werte) end, v_wo)
+        on conflict (nr) do update set wer = excluded.wer, werte = excluded.werte, wo = excluded.wo, zuletzt = now();
+    end if;
+  end if;
+  return tutto_freundesblick(v_nr);
+end $$;
+
+-- Etwas mit genau einem anderen (p_an: seine Kennung). p_was:
+--   'fragen'         ob er befreundet sein möchte. Hat er schon selbst gefragt, ist das ein Ja.
+--   'ja', 'nein'     Antwort auf seine Frage.
+--   'weg'            aus der Freundesliste nehmen, oder die eigene Frage zurückziehen.
+--   'einladen'       an den Tisch mit dem Code p_code – nur Freunde, nur an einen Tisch, den es gibt.
+--   'einladung_weg'  seine Einladung ist angenommen oder abgelehnt.
+-- Alles davon darf doppelt ankommen. Zurück kommt der neue Blick auf die Freundesliste.
+-- Fehler: 'ungültige Kennung', 'kein Profil', 'keine Frage', 'zu viele Fragen', 'zu viele Freunde', 'nicht befreundet',
+-- 'kein Tisch', 'unbekannt'.
+create or replace function tutto_freund_tun(p_schluessel text, p_was text, p_an text, p_code text default null)
+returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_nr text := tutto_profil_nr(p_schluessel);
+  v_a text;
+  v_b text;
+  f tutto_freund%rowtype;
+begin
+  if p_an is null or p_an !~ '^[0-9a-f]{24}$' or p_an = v_nr then
+    raise exception 'ungültige Kennung';
+  end if;
+  v_a := least(v_nr, p_an);
+  v_b := greatest(v_nr, p_an);
+  if p_was in ('fragen', 'ja', 'einladen') and not exists (select 1 from tutto_profil where nr = v_nr) then
+    raise exception 'kein Profil';
+  end if;
+
+  if p_was = 'fragen' then
+    if not exists (select 1 from tutto_freund where a = v_a and b = v_b) then
+      if (select count(*) from tutto_freund where (a = v_nr or b = v_nr) and von = v_nr and seit is null) >= 30
+         or (select count(*) from tutto_freund where (a = p_an or b = p_an) and von <> p_an and seit is null and nein is null) >= 30
+         or (select count(*) from tutto_freund) >= 20000 then
+        raise exception 'zu viele Fragen';
+      end if;
+      insert into tutto_freund (a, b, von) values (v_a, v_b, v_nr) on conflict (a, b) do nothing;
+    end if;
+  end if;
+  select * into f from tutto_freund where a = v_a and b = v_b for update;
+
+  if p_was = 'fragen' then
+    if f.seit is null and f.von = p_an and f.nein is distinct from p_an and f.zeit > now() - interval '60 days' then
+      f.nein := null;                                  -- Er hat schon gefragt (auch wenn man erst Nein gesagt hat):
+      p_was := 'ja';                                   -- Damit sind sich beide einig.
+    elsif f.seit is null and (f.nein = v_nr or f.von is distinct from v_nr or f.zeit < now() - interval '60 days') then
+      -- Selbst einmal Nein gesagt oder ihn entfernt: Mit der eigenen Frage ist das vorbei. Hat er Nein gesagt, bleibt
+      -- es dabei; die Frage steht dann nur beim Fragenden. Eine alte Frage gilt damit wieder als frisch.
+      update tutto_freund set von = v_nr, nein = nullif(f.nein, v_nr), zeit = now() where a = v_a and b = v_b;
+    end if;
+  end if;
+
+  if p_was = 'fragen' then
+    null;
+  elsif p_was = 'ja' then
+    if f.seit is null then
+      if f.a is null or f.nein is not null or f.von is distinct from p_an then
+        raise exception 'keine Frage';
+      end if;
+      if tutto_freunde_zahl(v_nr) >= 100 or tutto_freunde_zahl(p_an) >= 100 then
+        raise exception 'zu viele Freunde';
+      end if;
+      update tutto_freund set seit = now(), nein = null, zeit = now() where a = v_a and b = v_b;
+    end if;
+  elsif p_was = 'nein' then
+    update tutto_freund set nein = v_nr, zeit = now() where a = v_a and b = v_b and seit is null and nein is null and von = p_an;
+  elsif p_was = 'weg' then
+    if f.seit is null and f.nein is null and f.von = v_nr then
+      delete from tutto_freund where a = v_a and b = v_b;
+    elsif f.seit is null and f.nein is null and f.von = p_an then
+      -- Erst Ja getippt, dann gleich wieder entfernt, und beides ging erst jetzt hinaus: Das ist ein Nein.
+      update tutto_freund set nein = v_nr, zeit = now() where a = v_a and b = v_b;
+    elsif f.seit is null and f.nein = p_an then
+      update tutto_freund set von = null where a = v_a and b = v_b;
+    elsif f.seit is not null then
+      update tutto_freund set seit = null, von = null, nein = v_nr, zeit = now() where a = v_a and b = v_b;
+      delete from tutto_einladung where (an = v_nr and von = p_an) or (an = p_an and von = v_nr);
+    end if;
+  elsif p_was = 'einladen' then
+    if f.seit is null then
+      raise exception 'nicht befreundet';
+    end if;
+    if not exists (select 1 from tutto_tisch where tisch = tutto_raum(p_code)) then
+      raise exception 'kein Tisch';
+    end if;
+    delete from tutto_einladung where zeit < now() - interval '1 day';
+    insert into tutto_einladung (an, von, code) values (p_an, v_nr, lower(p_code))
+      on conflict (an, von) do update set code = excluded.code, zeit = now();
+  elsif p_was = 'einladung_weg' then
+    delete from tutto_einladung where an = v_nr and von = p_an;
+  else
+    raise exception 'unbekannt';
+  end if;
+  return tutto_freundesblick(v_nr);
+end $$;
+
+-- Jemand hat einen Freundeslink geöffnet. Ohne p_ja sagt es nur, wessen Link das ist; mit p_ja sind beide befreundet –
+-- wer den Link verschickt, hat damit schon Ja gesagt. {"gibt": false}: Den Link gibt es nicht (oder sein Besitzer hat
+-- einen entfernt). {"gibt": true, "ich": true}: der eigene. Fehler: 'ungültiger Link', 'kein Profil', 'zu viele Freunde'.
+create or replace function tutto_freund_link(p_schluessel text, p_link text, p_ja boolean default false)
+returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_nr text := tutto_profil_nr(p_schluessel);
+  x tutto_profil%rowtype;
+  f tutto_freund%rowtype;
+begin
+  if p_link is null or p_link !~ '^[0-9a-f]{20}$' then
+    raise exception 'ungültiger Link';
+  end if;
+  select * into x from tutto_profil where link = tutto_link_hash(p_link);
+  if not found then
+    return jsonb_build_object('gibt', false);
+  end if;
+  if x.nr = v_nr then
+    return jsonb_build_object('gibt', true, 'ich', true);
+  end if;
+  select * into f from tutto_freund where a = least(v_nr, x.nr) and b = greatest(v_nr, x.nr);
+  if f.nein = x.nr then
+    return jsonb_build_object('gibt', false);
+  end if;
+  if coalesce(p_ja, false) and f.seit is null then
+    if not exists (select 1 from tutto_profil where nr = v_nr) then
+      raise exception 'kein Profil';
+    end if;
+    if tutto_freunde_zahl(v_nr) >= 100 or tutto_freunde_zahl(x.nr) >= 100 then
+      raise exception 'zu viele Freunde';
+    end if;
+    insert into tutto_freund (a, b, von, seit) values (least(v_nr, x.nr), greatest(v_nr, x.nr), x.nr, now())
+      on conflict (a, b) do update set seit = coalesce(tutto_freund.seit, now()), nein = null, zeit = now();
+  end if;
+  return jsonb_build_object('gibt', true, 'nr', x.nr, 'wer', x.wer, 'schon', f.seit is not null)
+    || case when coalesce(p_ja, false) then jsonb_build_object('blick', tutto_freundesblick(v_nr)) else '{}'::jsonb end;
+end $$;
+
+-- „Freundesliste löschen“: das eigene Profil, alle Freundschaften, Fragen und Einladungen.
+create or replace function tutto_freunde_weg(p_schluessel text)
+returns integer
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v_nr text := tutto_profil_nr(p_schluessel);
+  n integer;
+begin
+  delete from tutto_freund where a = v_nr or b = v_nr;
+  get diagnostics n = row_count;
+  delete from tutto_profil where nr = v_nr;            -- nimmt die Einladungen mit
+  return n;
+end $$;
+
+revoke all on table tutto_profil, tutto_freund, tutto_einladung from public, anon, authenticated, service_role;
+revoke all on function tutto_freunde(text, text, jsonb, text), tutto_freund_tun(text, text, text, text),
+                       tutto_freund_link(text, text, boolean), tutto_freunde_weg(text), tutto_freundesblick(text),
+                       tutto_freunde_zahl(text), tutto_profil_nr(text), tutto_link_hash(text), tutto_werte(jsonb)
+  from public, anon, authenticated, service_role;
+grant execute on function tutto_freunde(text, text, jsonb, text), tutto_freund_tun(text, text, text, text),
+                          tutto_freund_link(text, text, boolean), tutto_freunde_weg(text)
+  to anon;
+-- Ende Freunde
 -- ============================================================================================================
 
 -- PostgREST die neuen Funktionen sofort zeigen, statt auf den nächsten Neustart seines Zwischenspeichers zu warten.

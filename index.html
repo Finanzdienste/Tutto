@@ -8,7 +8,7 @@
    andere aber aus seinem Vorrat: Beim ersten Öffnen nach einem Update lief die neue Seite mit dem alten Code. Liegt
    noch der Vorrat einer älteren Fassung da, zeigt diese Stelle deshalb die Seite, die zu ihm gehört. Der neue Worker
    lädt inzwischen, übernimmt, und dann lädt sich die App einmal neu. Die Fassung hier zählt mit sw.js mit. */
-var TUTTO = { fassung: 't9', los: true, laeuft: false };
+var TUTTO = { fassung: 't10', los: true, laeuft: false };
 (function (sw) {
   if (!sw || !sw.controller || !window.caches) return;
   var html = document.documentElement, bekannt = false, getauscht = false, zuSpaet = false;
@@ -69,6 +69,8 @@ var TUTTO = { fassung: 't9', los: true, laeuft: false };
     <symbol id="z-rede" viewBox="0 0 16 16"><path d="M8 1.5c3.9 0 7 2.6 7 5.9s-3.1 5.9-7 5.9c-.7 0-1.4-.1-2-.2L2.4 14.8l.9-3.1C1.9 10.6 1 9.1 1 7.4 1 4.1 4.1 1.5 8 1.5z"/></symbol>
     <symbol id="z-lernen" viewBox="0 0 16 16"><path d="M8 1 .5 5 8 9l6-3.2V10h1.5V5zM3 8.4v3.1C3 13 5.2 14.2 8 14.2s5-1.2 5-2.7V8.4L8 11z"/></symbol>
     <symbol id="z-bot" viewBox="0 0 16 16"><path d="M7.25 1h1.5v2H12a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3.25zM5.5 6.25a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5zm5 0a1.25 1.25 0 1 0 0 2.5 1.25 1.25 0 0 0 0-2.5zM5.5 10v1.25h5V10z"/></symbol>
+    <symbol id="z-freunde" viewBox="0 0 16 16"><path d="M5.75 7.75a2.9 2.9 0 1 0 0-5.8 2.9 2.9 0 0 0 0 5.8zM.5 13.6c0-2.6 2.3-4.6 5.25-4.6S11 11 11 13.6v.4H.5zM11 7.75a2.4 2.4 0 1 0-1.3-4.4 4.4 4.4 0 0 1 0 3.9c.4.3.85.5 1.3.5zM12.5 14h3v-.4c0-2.3-1.8-4.1-4.3-4.3.8 1.05 1.3 2.45 1.3 4z"/></symbol>
+    <symbol id="z-pokal" viewBox="0 0 16 16"><path d="M4 1.5h8V3h2.75v1.75a3.4 3.4 0 0 1-3.2 3.4 4.1 4.1 0 0 1-2.8 2.15V12h2.5v2.5h-6.5V12h2.5v-1.7a4.1 4.1 0 0 1-2.8-2.15 3.4 3.4 0 0 1-3.2-3.4V3H4zM4 4.5H2.75A1.9 1.9 0 0 0 4 6.5zm8 0v2a1.9 1.9 0 0 0 1.25-2z"/></symbol>
     <symbol id="b-feuerwerk" viewBox="0 0 64 64">
       <g fill="none" stroke-width="3" stroke-linecap="round">
         <path d="M32 30V8" stroke="#ffd166"/><path d="M32 30 48 14" stroke="#ff7a90"/><path d="M32 30h22" stroke="#63e6be"/><path d="M32 30 47 46" stroke="#8ec5ff"/>
@@ -93,6 +95,9 @@ var TUTTO = { fassung: 't9', los: true, laeuft: false };
     </button>
     <p id="marke-zeile" aria-live="polite">Würfeln, Karten ziehen, rechtzeitig aufhören.</p>
   </header>
+
+  <!-- Einladungen und Fragen aus der Freundesliste (js/profil.js). -->
+  <div class="post" id="post-start" hidden></div>
 
   <section class="appband" id="app-band" aria-labelledby="app-band-h" hidden>
     <img src="icon.svg" alt="" width="36" height="36">
@@ -141,6 +146,14 @@ var TUTTO = { fassung: 't9', los: true, laeuft: false };
       <svg aria-hidden="true"><use href="#z-bot"/></svg>
       <b>Gegen Bots</b><small id="bots-knopf-klein">Allein, auch ohne Internet</small>
     </button>
+    <button type="button" class="feldknopf" data-blatt="blatt-freunde" id="freunde-knopf">
+      <svg aria-hidden="true"><use href="#z-freunde"/></svg><span class="zaehler" id="freunde-zaehler" hidden></span>
+      <b>Freunde</b><small id="freunde-knopf-klein">Rangliste und schnell einladen</small>
+    </button>
+    <button type="button" class="feldknopf" data-blatt="blatt-statistik" id="statistik-knopf">
+      <svg aria-hidden="true"><use href="#z-pokal"/></svg>
+      <b>Statistik</b><small id="statistik-knopf-klein">Siege, Rekorde, letzte Partien</small>
+    </button>
     <button type="button" class="feldknopf" id="tutorial-knopf">
       <svg aria-hidden="true"><use href="#z-lernen"/></svg>
       <b>So geht’s</b><small>Die erste Runde, geführt</small>
@@ -184,6 +197,7 @@ var TUTTO = { fassung: 't9', los: true, laeuft: false };
 
   <button type="button" class="knopf haupt gross" id="lobby-start">Spiel starten</button>
   <p class="klein mitte" id="lobby-hinweis"></p>
+  <div class="post" id="post-lobby" hidden></div>
   <section class="kachel" id="lobby-neu" aria-labelledby="lobby-neu-h" hidden>
     <h2 id="lobby-neu-h">Neu bei Tutto?</h2>
     <p class="klein" id="lobby-neu-text"></p>
@@ -217,6 +231,8 @@ var TUTTO = { fassung: 't9', los: true, laeuft: false };
     <button type="button" class="rund" id="menue-knopf" aria-label="Menü öffnen"><svg aria-hidden="true"><use href="#z-menue"/></svg></button>
   </header>
   <p class="hinweisband" id="spiel-band" role="status" hidden><span id="spiel-band-text"></span> <button type="button" class="textknopf" id="spiel-band-knopf" hidden></button></p>
+
+  <p class="hinweisband" id="spiel-post" role="status" hidden><span id="spiel-post-text"></span> <button type="button" class="textknopf" id="spiel-post-knopf">Hingehen</button></p>
 
   <section class="tafel" id="tafel" aria-label="Spielstand"></section>
 
@@ -281,6 +297,7 @@ var TUTTO = { fassung: 't9', los: true, laeuft: false };
     <button type="button" class="breit haupt" id="neu-knopf" hidden>Neues Spiel</button>
     <p class="klein" id="neu-frage" hidden>Das laufende Spiel geht dabei verloren. <button type="button" class="textknopf" id="neu-ja">Ja, neu anfangen</button></p>
     <button type="button" class="breit" id="menue-bots" hidden>Andere Stufe oder mehr Bots</button>
+    <button type="button" class="breit" data-blatt="blatt-statistik" id="menue-statistik" hidden>Deine Statistik</button>
     <button type="button" class="breit" data-blatt="blatt-regeln">Regeln und Karten</button>
 
     <div class="gruppe"><span class="lab" id="tempo-lab">Tempo, wenn andere würfeln</span>
@@ -327,7 +344,7 @@ var TUTTO = { fassung: 't9', los: true, laeuft: false };
       <li><span class="karte klein" data-art="bonus" aria-hidden="true"><span class="k-gross">300</span></span><p><b>Bonus</b>200 bis 600 Punkte dazu, aber nur bei einem Tutto.</p></li>
       <li><span class="karte klein" data-art="x2" aria-hidden="true"><span class="k-gross">×2</span></span><p><b>×2</b>Ein Tutto verdoppelt alle Punkte dieses Zugs.</p></li>
       <li><span class="karte klein" data-art="stop" aria-hidden="true"><span class="k-gross">STOP</span></span><p><b>Stop</b>Der Zug ist sofort vorbei, die Punkte dieses Zugs verfallen.</p></li>
-      <li><span class="karte klein" data-art="feuerwerk" aria-hidden="true"><svg class="k-bild"><use href="#b-feuerwerk"/></svg></span><p><b>Feuerwerk</b>Du würfelst, bis eine Niete kommt. Alles Gültige muss dabei zur Seite, zu wählen gibt es nichts. Die Punkte bleiben dir.</p></li>
+      <li><span class="karte klein" data-art="feuerwerk" aria-hidden="true"><svg class="k-bild"><use href="#b-feuerwerk"/></svg></span><p><b>Feuerwerk</b>Du würfelst, bis eine Niete kommt. Alles Gültige muss dabei zur Seite, zu wählen gibt es nichts. Auch nach einem Tutto geht es weiter, ohne neue Karte. Die Punkte bleiben dir.</p></li>
       <li><span class="karte klein" data-art="plusminus" aria-hidden="true"><span class="k-gross">±</span></span><p><b>Plus/Minus</b>Aufhören ist verboten. Ein Tutto bringt genau 1.000 Punkte, und wer vorn liegt, verliert sofort 1.000 (bei Gleichstand alle Führenden). Liegst du selbst allein vorn, verliert niemand etwas.</p></li>
       <li><span class="karte klein" data-art="strasse" aria-hidden="true"><span class="k-gross">1–6</span></span><p><b>Straße</b>Aufhören ist verboten. Jeder Wurf muss eine Zahl bringen, die noch fehlt. Mindestens eine davon legst du zur Seite. Alle sechs Zahlen bringen 2.000 Punkte und zählen als Tutto.</p></li>
       <li><span class="karte klein" data-art="kleeblatt" aria-hidden="true"><svg class="k-bild"><use href="#b-klee"/></svg></span><p><b>Kleeblatt</b>Aufhören ist verboten. Zwei Tuttos hintereinander gewinnen sofort das Spiel.</p></li>
@@ -335,6 +352,7 @@ var TUTTO = { fassung: 't9', los: true, laeuft: false };
     <h3 class="zwischen">In dieser App</h3>
     <p class="klein"><b>Am Online-Tisch</b> liegt ein Stapel mit 56 Karten: 25 Bonus, 10 Stop, je 5 ×2, Feuerwerk, Plus/Minus und Straße, 1 Kleeblatt. Ist er durch, wird neu gemischt. Wer anfängt, wird ausgelost und wechselt von Partie zu Partie.</p>
     <p class="klein"><b>Bots</b> gibt es in drei Stufen. Leicht zockt viel zu lange, Mittel etwas zu lange, Schwer rechnet jede Entscheidung durch. Am Tisch stellt der Gastgeber die Stufe in der Lobby ein.</p>
+    <p class="klein"><b>Feuerwerk:</b> Einen Drilling liegen lassen, aufhören oder nach einem Tutto eine neue Karte ziehen geht nicht. So steht es in der Spielregel des Verlags, sie ist unten verlinkt.</p>
     <p class="klein"><b>Schwer und die Straße:</b> Oft legt Schwer nur eine von mehreren neuen Zahlen zur Seite. Das ist kein Fehler: Mit mehr Würfeln kommt eher die nächste fehlende Zahl. So klappt die Straße in 20 von 100 Fällen, mit „immer alle raus“ in 16.</p>
     <p class="klein"><b>Gegen Bots</b> wird der Stapel vor jeder Karte neu gemischt.<span data-coach hidden> Nur so stimmt die Bewertung des Coachs genau, sonst müsste man Karten zählen.</span></p>
     <p class="klein">Diese App ist eine inoffizielle Umsetzung. Tutto ist ein Spiel von Abacusspiele: <a href="https://abacusspiele.de/wp-content/uploads/2024/08/Tutto2024_Regel_DE_080524_klein.pdf" target="_blank" rel="noopener">die Spielregel des Verlags (PDF)</a>.</p>
@@ -374,6 +392,7 @@ var TUTTO = { fassung: 't9', los: true, laeuft: false };
     <div class="blatt-kopf"><h2 id="tobi-h">Darf Tobi sehen, wie du spielst?</h2><button type="button" class="rund" data-zu aria-label="Schließen"><svg aria-hidden="true"><use href="#z-kreuz"/></svg></button></div>
     <p>Tobi hat diese App gebaut. Mit deinem Okay sieht er in seiner Übersicht mit deinem Namen: wann und wie lange du Tutto offen hast, ob du gegen Bots spielst oder am Tisch sitzt, und wie deine Partien ausgehen.</p>
     <p class="klein">Einzelne Würfe sieht er nicht, und nichts über die anderen an deinem Tisch. Ohne dein Okay sieht er nur Zahlen ohne Namen: auf wie vielen Geräten Tutto am Tag offen war und wie viele Partien es gab.</p>
+    <p class="klein">Die Freundesliste ist etwas anderes: Steht Tobi darin, sieht er deine Siege dort wie jeder deiner Freunde.</p>
     <p class="klein" id="tobi-jetzt" hidden></p>
     <div class="reihe">
       <button type="button" class="knopf" id="tobi-ja">Okay</button>
@@ -408,6 +427,10 @@ var TUTTO = { fassung: 't9', los: true, laeuft: false };
 
   <div class="blatt" id="blatt-einladen" role="dialog" aria-modal="true" aria-labelledby="einladen-h" hidden>
     <div class="blatt-kopf"><h2 id="einladen-h">Freunde einladen</h2><button type="button" class="rund" data-zu aria-label="Schließen"><svg aria-hidden="true"><use href="#z-kreuz"/></svg></button></div>
+    <div class="gruppe" id="einladen-freunde" hidden><span class="lab">Aus deiner Freundesliste</span>
+      <ul class="plaetze" id="einladen-freunde-liste"></ul>
+      <span class="lab">Oder mit einem Link</span>
+    </div>
     <p class="klein" id="einladen-wozu"></p>
     <p class="nachricht" id="einladen-nachricht"><span id="einladen-text"></span> <span class="link" id="einladen-link"></span></p>
     <a class="knopf gruen mitbild" id="einladen-whatsapp" href="https://wa.me/" target="_blank" rel="noopener"><svg aria-hidden="true"><use href="#z-rede"/></svg><span>Per WhatsApp schicken</span></a>
@@ -420,11 +443,62 @@ var TUTTO = { fassung: 't9', los: true, laeuft: false };
     </div>
   </div>
 
+  <div class="blatt" id="blatt-freunde" role="dialog" aria-modal="true" aria-labelledby="freunde-h" hidden>
+    <div class="blatt-kopf"><h2 id="freunde-h">Freunde</h2><button type="button" class="rund" data-zu aria-label="Schließen"><svg aria-hidden="true"><use href="#z-kreuz"/></svg></button></div>
+    <div class="post" id="post-freunde" hidden></div>
+    <p id="freunde-leer">Noch steht hier niemand. Schick deinen Link: Wer ihn antippt und Ja sagt, ist in deiner Liste. Dann seht ihr, wer öfter gewinnt, und ladet euch mit einem Tipp an den Tisch ein.</p>
+    <div class="gruppe" id="freunde-rang" hidden>
+      <p class="klein">Wer am Tisch wie oft gewonnen hat. Die Würfel sind die letzten Plätze, eine 1 ist ein Sieg.</p>
+      <ol class="freundesliste" id="freunde-liste"></ol>
+    </div>
+    <button type="button" class="knopf haupt mitbild" id="freunde-einladen"><svg aria-hidden="true"><use href="#z-rede"/></svg><span>Freunde einladen</span></button>
+    <div class="gruppe" id="freunde-bekannt" hidden><span class="lab">Mit ihnen hast du schon gespielt</span>
+      <ul class="plaetze" id="freunde-bekannt-liste"></ul>
+    </div>
+    <p class="klein" id="freunde-wartet" hidden>Etwas davon wartet noch auf Internet und geht dann von selbst hinaus.</p>
+    <p class="klein">Freunde sehen von dir den Namen, deine Siege und Rekorde und ob du gerade da bist. Andere sehen das nicht.</p>
+    <p class="klein" id="freunde-safari" hidden>Auf dem iPhone bleibt das nur sicher da, wenn Tutto auf dem Home-Bildschirm liegt. <button type="button" class="textknopf" data-blatt="blatt-installieren">So geht es</button></p>
+    <button type="button" class="textknopf" id="freunde-weg" hidden>Freundesliste löschen</button>
+    <p class="klein" id="freunde-weg-frage" hidden>Dann ist die Liste leer, und du verschwindest auch bei deinen Freunden. Deine Statistik bleibt. <button type="button" class="textknopf" id="freunde-weg-ja">Ja, löschen</button></p>
+  </div>
+
+  <div class="blatt" id="blatt-freund" role="dialog" aria-modal="true" aria-labelledby="freund-h" hidden>
+    <div class="blatt-kopf"><button type="button" class="rund" data-blatt="blatt-freunde" aria-label="Zurück zur Liste"><svg aria-hidden="true"><use href="#z-zurueck"/></svg></button><h2 id="freund-h">Freund</h2><button type="button" class="rund" data-zu aria-label="Schließen"><svg aria-hidden="true"><use href="#z-kreuz"/></svg></button></div>
+    <p class="klein" id="freund-da"></p>
+    <button type="button" class="knopf haupt" id="freund-einladen">An den Tisch einladen</button>
+    <section class="bilanz" id="freund-bilanz" aria-label="Siege am Tisch"></section>
+    <div class="zahlen paar" id="freund-zahlen"></div>
+    <div class="gruppe" id="freund-beide"><span class="lab">Ihr beide</span><div class="zahlen" id="freund-beide-zahlen"></div></div>
+    <button type="button" class="breit warn" id="freund-weg">Aus der Freundesliste nehmen</button>
+    <p class="klein" id="freund-weg-frage" hidden>Ihr seht euch dann beide nicht mehr. <button type="button" class="textknopf" id="freund-weg-ja">Ja, entfernen</button></p>
+  </div>
+
+  <div class="blatt" id="blatt-statistik" role="dialog" aria-modal="true" aria-labelledby="statistik-h" hidden>
+    <div class="blatt-kopf"><h2 id="statistik-h">Deine Statistik</h2><button type="button" class="rund" data-zu aria-label="Schließen"><svg aria-hidden="true"><use href="#z-kreuz"/></svg></button></div>
+    <div class="wahl" role="group" aria-label="Welche Partien">
+      <button type="button" class="chip" data-art="t" aria-pressed="true">Mit anderen</button>
+      <button type="button" class="chip" data-art="b" aria-pressed="false">Gegen Bots</button>
+    </div>
+    <p id="statistik-leer" hidden></p>
+    <section class="bilanz" id="statistik-bilanz" aria-label="Siege"></section>
+    <div class="zahlen paar" id="statistik-zahlen"></div>
+    <div class="gruppe" id="statistik-stufen" hidden><span class="lab">Je Stufe</span><ul class="plaetze" id="statistik-stufen-liste"></ul></div>
+    <div class="gruppe" id="statistik-gegen" hidden><span class="lab">Wer öfter vorn lag</span><ul class="plaetze" id="statistik-gegen-liste"></ul></div>
+    <div class="gruppe" id="statistik-letzte" hidden><span class="lab">Letzte Partien</span><ul class="plaetze" id="statistik-letzte-liste"></ul></div>
+    <p class="klein" id="statistik-was">Es zählt jede Partie, die zu Ende gespielt ist und in der du selbst gewürfelt hast.</p>
+    <p class="klein" id="statistik-safari" hidden>Auf dem iPhone bleibt das nur sicher da, wenn Tutto auf dem Home-Bildschirm liegt. <button type="button" class="textknopf" data-blatt="blatt-installieren">So geht es</button></p>
+    <button type="button" class="textknopf" id="statistik-null" hidden>Zurücksetzen</button>
+    <p class="klein" id="statistik-null-frage" hidden>Dann steht hier alles wieder auf null, auch gegen Bots. <button type="button" class="textknopf" id="statistik-null-ja">Ja, alles auf null</button></p>
+  </div>
+
   <div class="blatt" id="blatt-ende" role="dialog" aria-modal="true" aria-labelledby="ende-h" hidden>
     <div class="blatt-kopf"><h2 id="ende-h">Spiel vorbei</h2><button type="button" class="rund" data-zu aria-label="Schließen"><svg aria-hidden="true"><use href="#z-kreuz"/></svg></button></div>
     <p id="ende-text"></p>
     <ol class="rangliste" id="ende-rang"></ol>
     <p class="klein" id="ende-siege" hidden></p>
+    <button type="button" class="textknopf" data-blatt="blatt-statistik" id="ende-statistik" hidden></button>
+    <div class="post" id="post-ende" hidden></div>
+    <div class="nochnicht" id="ende-freund" hidden><p class="klein" id="ende-freund-text"></p><button type="button" class="knopf schmal" id="ende-freund-knopf">Hinzufügen</button></div>
     <div class="zahlen" id="ende-zahlen" hidden><div><b id="ende-anzahl">0</b><span>Entscheidungen</span></div><div><b id="ende-optimal">–</b><span>davon optimal</span></div><div><b id="ende-verlust">0</b><span>Prozentpunkte verschenkt</span></div></div>
     <button type="button" class="breit haupt" id="ende-neu">Nochmal spielen</button>
     <button type="button" class="breit" id="ende-lobby" hidden>Zurück in die Lobby</button>

@@ -22,7 +22,7 @@
  * Updates selbst spielt tests/test-update.mjs durch).
  */
 
-const VERSION = 't9';
+const VERSION = 't10';
 const CACHE = `tutto-${VERSION}`;
 
 const SHELL = [
@@ -35,12 +35,15 @@ const SHELL = [
   './js/config.js',
   './js/daten.js',
   './js/dom.js',
+  './js/freunde.js',
   './js/logik.js',
   './js/melden.js',
   './js/netz.js',
+  './js/profil.js',
   './js/sitzung.js',
   './js/spiel.js',
   './js/spieltisch.js',
+  './js/statistik.js',
   './js/tisch.js',
   './js/tutorial.js',
   './schrift/bricolage-grotesque-latin.woff2',

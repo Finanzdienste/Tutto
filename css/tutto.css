@@ -84,10 +84,12 @@ button,input{font:inherit;color:inherit} a{color:var(--akzent)}
 .namezeile b{color:var(--tinte);font-size:1.0625rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:60%}
 .namezeile .textknopf{margin-left:auto;padding:.5rem .125rem}
 .zwei{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.625rem}
-.feldknopf{display:grid;grid-template-columns:minmax(0,1fr);justify-items:start;align-content:start;gap:.1875rem;text-align:left;cursor:pointer;border:0;border-radius:20px;background:var(--flaeche);box-shadow:0 3px 0 var(--linie);margin-bottom:3px;padding:.875rem;transition:transform .07s,box-shadow .07s}
+.feldknopf{position:relative;display:grid;grid-template-columns:minmax(0,1fr);justify-items:start;align-content:start;gap:.1875rem;text-align:left;cursor:pointer;border:0;border-radius:20px;background:var(--flaeche);box-shadow:0 3px 0 var(--linie);margin-bottom:3px;padding:.875rem;transition:transform .07s,box-shadow .07s}
 .feldknopf:active{transform:translateY(3px);box-shadow:0 0 0 var(--linie)}
 .feldknopf svg{width:1.75rem;height:1.75rem;fill:var(--akzent);margin-bottom:.25rem}
-.feldknopf b{font:800 1.1875rem/1.1 var(--schau)} .feldknopf small{font-size:.8125rem;line-height:1.3;color:var(--leise)}
+.feldknopf b{font:800 1.1875rem/1.1 var(--schau)} .feldknopf small{font-size:.8125rem;line-height:1.3;color:var(--leise);overflow-wrap:anywhere}
+/* Wie viele auf eine Antwort warten: Gold heißt „hier geht es weiter“. */
+.zaehler{position:absolute;top:.75rem;right:.75rem;min-width:1.5rem;height:1.5rem;padding:0 .4375rem;border-radius:999px;display:grid;place-items:center;background:var(--gold);color:var(--auf-gold);font:800 .9375rem/1 var(--schau)}
 .appband{display:flex;align-items:center;gap:.5rem;background:var(--flaeche);border-radius:20px;box-shadow:0 3px 0 var(--linie);margin-bottom:3px;padding:.5rem .25rem .5rem .625rem}
 .appband img{width:2.25rem;height:2.25rem;flex:none}
 .appband p{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.2}
@@ -149,6 +151,42 @@ input[type="text"]::placeholder{color:var(--leise);opacity:.85}
 .plaetze .textknopf{padding:.75rem .25rem}
 .plaetze li[data-weg="true"] .avatar{opacity:.45} .plaetze li[data-weg="true"] .wer b{color:var(--leise)}
 .plaetze .leer{color:var(--leise);font-size:.9375rem}
+.plaetze .knopf{min-height:2.5rem;padding:0 .75rem;color:var(--akzent);border-radius:12px}
+
+/* ---------- Freunde und Statistik (js/profil.js) ---------- */
+/* Eine Karte mit einer Frage: wer, was, und die zwei Antworten. */
+.post{display:flex;flex-direction:column;gap:.875rem}
+.post-kopf{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.75rem;align-items:start}
+.post-kopf>div{display:flex;flex-direction:column;gap:.25rem}
+.post .kachel h2{font-size:1.25rem;overflow-wrap:anywhere}
+.blatt .post .kachel:not(.betont){background:var(--bg)}
+/* Gerade da: ein grüner Punkt am Kopf, und daneben steht es auch. */
+.avatar.da{position:relative}
+.avatar.da::after{content:"";position:absolute;right:-.0625rem;bottom:-.0625rem;width:.8125rem;height:.8125rem;border-radius:50%;background:var(--gut);border:2.5px solid var(--flaeche)}
+.freundesliste{display:flex;flex-direction:column}
+.freundesliste li{border-top:1px solid var(--linie)} .freundesliste li:first-child{border-top:0}
+.rangzeile{width:100%;display:grid;grid-template-columns:1.375rem auto minmax(0,1fr) auto;gap:.625rem;align-items:center;text-align:left;background:none;border:0;padding:.625rem 0;min-height:4rem;cursor:pointer}
+.rangzeile:active{opacity:.6}
+.rangzeile .rang{font:800 1.125rem/1 var(--schau);color:var(--leise)}
+.rangzeile .wer{display:flex;flex-direction:column;gap:.1875rem;min-width:0;line-height:1.2}
+.rangzeile .name{display:flex;align-items:baseline;gap:.5rem;min-width:0}
+.rangzeile .wer b{font-size:1.0625rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.rangzeile .wer small{font-size:.8125rem;color:var(--leise)} .rangzeile .wer small.da{flex:none;color:var(--gut);font-weight:700}
+.rangzeile .siege{text-align:right;line-height:1.15}
+.rangzeile .siege b{display:block;font:800 1.5rem/1 var(--schau);font-variant-numeric:tabular-nums} .rangzeile .siege small{font-size:.8125rem;color:var(--leise)}
+.mini.reihe-m{gap:.1875rem} .mini.reihe-m svg{opacity:.6;border-radius:5px} .mini.reihe-m svg.sieg{opacity:1;outline:2px solid var(--gold);outline-offset:-1px}
+/* Die eigene Bilanz liegt auf dem Filz, die Würfel darunter sind die letzten Ränge. */
+.bilanz{background:var(--filz);color:var(--auf-filz);border-radius:20px;box-shadow:inset 0 4px 0 var(--filz-tief);padding:1.125rem 1rem .875rem;display:grid;grid-template-columns:auto minmax(0,1fr);gap:.875rem;align-items:center;--wuerfel-rand:transparent}
+.bilanz .gross{font:800 4rem/.8 var(--schau);letter-spacing:-.045em;font-variant-numeric:tabular-nums}
+.bilanz .was{line-height:1.3;color:var(--auf-filz-leise)} .bilanz .was b{display:block;font:800 1.375rem/1.15 var(--schau);color:var(--auf-filz)}
+.bilanz .reihe-w{grid-column:1/-1;display:grid;grid-template-columns:repeat(10,minmax(0,1.875rem));gap:.3125rem}
+.bilanz .reihe-w svg{width:100%;aspect-ratio:1;display:block;border-radius:24%;opacity:.62} .bilanz .reihe-w svg.sieg{opacity:1;outline:2.5px solid var(--gold);outline-offset:0}
+.bilanz .dazu{grid-column:1/-1;font-size:.8125rem;line-height:1.35;color:var(--auf-filz-leise);margin-top:-.25rem}
+.zahlen.paar{grid-template-columns:repeat(2,minmax(0,1fr))}
+.plaetze .stand{font:800 1.25rem/1 var(--schau);font-variant-numeric:tabular-nums;white-space:nowrap}
+.rangwuerfel{width:2.5rem;display:grid;place-items:center} .rangwuerfel svg{width:2rem;height:2rem;display:block;border-radius:24%} .rangwuerfel svg.sieg{outline:2.5px solid var(--gold);outline-offset:0}
+.plaetze .partie{align-items:start;padding:.625rem 0} .plaetze .partie .wer{gap:.125rem} .plaetze .partie .wer b{white-space:normal;font-size:1rem;overflow-wrap:anywhere}
+.nochnicht{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.75rem;align-items:center}
 
 /* ---------- Spieltisch: Kopf und Tafel ---------- */
 .spielkopf{display:flex;align-items:center;justify-content:space-between;gap:.5rem}
@@ -238,7 +276,7 @@ input[type="text"]::placeholder{color:var(--leise);opacity:.85}
 @keyframes kullern{0%{transform:rotate(0) translateY(0) scale(.94)}25%{transform:rotate(90deg) scale(1)}50%{transform:rotate(180deg) scale(.94)}75%{transform:rotate(270deg) scale(1)}100%{transform:rotate(360deg) scale(.94)}}
 .w.landet svg{animation:landen .36s calc(var(--i)*.03s) var(--feder) backwards}
 @keyframes landen{from{transform:rotate(-70deg) translateY(-1.25rem) scale(1.18)}}
-.w.wackelt,.wurf.niete .w{animation:wackeln .3s}
+.w.wackelt,.wurf.niete .w,#wurf-hinweis.wackelt{animation:wackeln .3s}
 @keyframes wackeln{20%{transform:translateX(-5px)}45%{transform:translateX(4px)}70%{transform:translateX(-3px)}}
 .wurf.niete .w svg{opacity:.5}
 .stempel{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;font:800 clamp(2.5rem,15vw,3.75rem)/1 var(--schau);letter-spacing:-.03em;color:var(--gold);-webkit-text-stroke:.5rem var(--filz-tief);paint-order:stroke fill;text-shadow:0 .25rem 0 var(--filz-tief)}
@@ -320,7 +358,7 @@ input[type="text"]::placeholder{color:var(--leise);opacity:.85}
 @keyframes ausblenden{to{opacity:0}} @keyframes runter{to{transform:translateY(100%)}}
 .blatt-kopf{display:flex;justify-content:space-between;align-items:center;gap:.5rem;touch-action:none;margin-top:-.75rem;padding-top:.75rem}
 .blatt.zieht{transition:none} .blatt.federt{transition:transform .22s var(--weich)}
-.blatt-kopf h2{font-size:1.625rem;font-weight:800;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.blatt-kopf h2{flex:1;font-size:1.625rem;font-weight:800;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .blatt-kopf .rund{background:transparent}
 .gruppe{display:flex;flex-direction:column;gap:.5rem}
 .gruppe .lab{font-size:.875rem;font-weight:700;color:var(--leise)}

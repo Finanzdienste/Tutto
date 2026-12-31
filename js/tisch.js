@@ -2,9 +2,12 @@
  * Der Tisch: wer an welchem Platz sitzt, in welcher Phase der Tisch ist, und jede Änderung daran.
  *
  * Der Stand ist reines JSON:
- *   { f, phase: 'lobby' | 'spiel' | 'ende', plaetze: [{id, name, art, chef?, auto?, weg?, siege?, stufe?}],
- *     spiel: Zustand aus js/spiel.js oder null, partie }
+ *   { f, phase: 'lobby' | 'spiel' | 'ende', plaetze: [{id, name, art, chef?, auto?, weg?, siege?, stufe?, freund?}],
+ *     spiel: Zustand aus js/spiel.js oder null, partie, fertig? }
  * Die Reihenfolge der Plätze ist die Sitzordnung; das Spiel kennt nur ihre Nummern.
+ * fertig (seit t10): die Ergebnisse der letzten fünf Partien. Startet der Gastgeber gleich die nächste, zählt daran auch
+ * das Handy noch richtig mit, das den Schluss verpasst hat (js/statistik.js).
+ * freund (seit t10) steht an Menschen: die Kennung für die Freundesliste (js/freunde.js). Eingetragen von js/sitzung.js.
  * stufe steht nur an Bots: 'leicht' | 'mittel' | 'schwer' (seit t4). Fehlt sie – ein Tisch aus einer älteren
  * Fassung – oder würfelt ein Bot für einen Menschen, gilt 'schwer': So haben Bots bis t3 immer gespielt.
  * Ältere Fassungen tragen das Feld mit (tu kopiert den ganzen Stand), würfeln für einen Bot aber wie bisher.
@@ -87,6 +90,15 @@ function nachDemZug(stand) {
     stand.phase = 'ende';
     for (const i of stand.spiel.ende.sieger) stand.plaetze[i].siege = (stand.plaetze[i].siege || 0) + 1;
   }
+}
+
+/** Bevor das Ergebnis vom Tisch kommt (nächste Partie, zurück in die Lobby): wer wie viele Punkte hatte und wer gewonnen hat. */
+function merkeErgebnis(stand) {
+  const s = stand.spiel;
+  if (!s || !s.ende) return;
+  stand.fertig = (Array.isArray(stand.fertig) ? stand.fertig.slice(-4) : []).concat([{
+    nr: stand.partie, z: Math.floor(Date.now() / 1000), wer: stand.plaetze.map((p) => p.id), punkte: s.stand.slice(), sieger: s.ende.sieger.slice(),
+  }]);
 }
 
 /**
@@ -182,6 +194,7 @@ export function tu(alt, a, kontext) {
     case 'nochmal': {
       if (stand.phase !== 'ende') nein('Die Partie läuft noch.');
       if (!sitzt || !bin.chef) nein('Die nächste Partie startet der Gastgeber.');
+      merkeErgebnis(stand);
       stand.spiel = neuesSpiel(stand.plaetze.length, (s.starter + 1) % stand.plaetze.length, true);
       stand.phase = 'spiel';
       stand.partie = (stand.partie || 0) + 1;
@@ -191,6 +204,7 @@ export function tu(alt, a, kontext) {
     case 'lobby': {
       if (!sitzt || !bin.chef) nein('Das kann nur der Gastgeber.');
       if (stand.phase === 'lobby') break;
+      merkeErgebnis(stand);
       stand.plaetze = stand.plaetze.filter((p) => !p.weg);
       stand.plaetze.forEach((p) => { delete p.auto; });
       stand.spiel = null;

@@ -69,6 +69,11 @@ export const istBonus = (karte) => karte in KARTEN_NR && karte !== 'x2';
 export const istPunkteKarte = (karte) => karte in KARTEN_NR;
 /** Der Platz, der in jeder Runde als Letzter würfelt. */
 export const letzterPlatz = (s) => (s.starter + s.n - 1) % s.n;
+/**
+ * Der wievielte jeder am Ende ist: Wer gewonnen hat, ist Erster – mit dem Kleeblatt auch mit weniger Punkten –, bei
+ * den anderen zählen die Punkte. Gleich viele teilen sich einen Rang.
+ */
+export const raenge = (punkte, sieger) => punkte.map((x, i) => (sieger.includes(i) ? 1 : 1 + punkte.filter((y, j) => j !== i && (sieger.includes(j) || y > x)).length));
 /** Jemand hat in dieser Runde schon 6.000 aufgeschrieben: Wer jetzt dran ist, hat seinen letzten Zug. */
 export const istLetzterZug = (s) => s.ziel >= 0;
 /** Die Plätze, die in dieser Runde nach dem Würfelnden noch drankommen, in ihrer Reihenfolge. */

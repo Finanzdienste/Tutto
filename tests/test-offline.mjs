@@ -71,7 +71,9 @@ await s.click('#einladen-knopf');
 await s.waitForSelector('#blatt-einladen:not([hidden])');
 await s.click('#einladen-kopieren');
 await s.waitForSelector('#toast:not([hidden])');
-check('ohne Netz: Der Link zur App lässt sich kopieren', /Link kopiert/.test(await text(s, '#toast')) && (await s.evaluate(() => navigator.clipboard.readText())) === URL_APP);
+const kopiert = await s.evaluate(() => navigator.clipboard.readText());
+check('ohne Netz: Der Link zur App lässt sich kopieren – mit Namen ist es der eigene Freundeslink', /Link kopiert/.test(await text(s, '#toast')) && kopiert.startsWith(`${URL_APP}#freund=`) && /#freund=[0-9a-f]{20}$/.test(kopiert), kopiert);
+check('… und das Handy merkt sich, dass der Server ihn noch erfahren muss', await s.evaluate(() => JSON.parse(localStorage.getItem('tutto.freunde')).an === true));
 
 // ---- Gegen Bots: Jede Stufe rechnet auf dem Gerät. Zuletzt „Schwer“, da steht auch der Coach dabei.
 const spieleZuege = async (n) => {
@@ -103,8 +105,8 @@ check('der Coach urteilt ohne Netz', (await text(s, '#urteil-titel')) !== 'Coach
 await s.reload();
 await s.waitForFunction(() => !document.getElementById('s-spiel').hidden);
 check('neu laden ohne Netz: zurück im Spiel gegen den Bot, mit dem Coach', await imTraining(s) && await s.locator('#coach').isVisible());
-await s.click('#menue-knopf');
-await s.click('#menue-start');
+await s.waitForTimeout(300);                          // War das Spiel gerade zu Ende (Kleeblatt), geht das Ergebnis wieder auf.
+await zurStartseite();
 await s.goto(`${URL_APP}#training`);
 await s.waitForFunction(() => !document.getElementById('s-spiel').hidden);
 check('ohne Netz: Der Kurzbefehl …/#training führt zum Spiel gegen den Bot', await imTraining(s) && !s.url().includes('#'));
@@ -116,10 +118,12 @@ check('ein Online-Tisch sagt ohne Netz, dass er Internet braucht', /Keine Verbin
 
 // ---- Was für Tobis Übersicht gemerkt ist, bleibt ohne Netz auf dem Gerät
 const gemerkt = { zeiten: [], tun: [], zahlen: [], ...(await s.evaluate(() => JSON.parse(localStorage.getItem('tutto.melden') || '{}'))) };
-const trainingsBeendet = await s.evaluate(() => (JSON.parse(localStorage.getItem('tutto.coach') || '{}').bilanz || {}).spiele || 0);
+// Beendete Spiele gegen Bots; in der Statistik fehlt höchstens eins, in dem man gar nicht drankam (ein Kleeblatt des Bots).
+const trainingsBeendet = gemerkt.tun.filter((t) => t.was === 'training_ende').length;
+const gezaehlt = await s.evaluate(() => JSON.parse(localStorage.getItem('tutto.statistik')).partien.length);
 check('ohne Netz: Zeitpunkte, Ereignisse und Zahlen für Tobis Übersicht bleiben auf dem Gerät liegen', gemerkt.zeiten.some((z) => z.wo === 'training') && gemerkt.zeiten.some((z) => z.wo === 'start')
-  && gemerkt.tun.filter((t) => t.was === 'training_ende').length === trainingsBeendet && gemerkt.zahlen.filter((z) => z.was === 'training').length === trainingsBeendet
-  && gemerkt.zahlen.some((z) => z.was === 'offen'), { zeiten: gemerkt.zeiten.length, tun: gemerkt.tun, zahlen: gemerkt.zahlen, trainingsBeendet });
+  && gemerkt.zahlen.filter((z) => z.was === 'training').length === trainingsBeendet && gezaehlt <= trainingsBeendet && gezaehlt >= trainingsBeendet - 1
+  && gemerkt.zahlen.some((z) => z.was === 'offen'), { zeiten: gemerkt.zeiten.length, tun: gemerkt.tun, zahlen: gemerkt.zahlen, gezaehlt });
 
 // ---- Wen die App gefragt hat
 const fremd = [...new Set(anfragen.map((u) => new URL(u).origin))].filter((o) => o !== `http://127.0.0.1:${PORT}` && o !== 'https://vjyohppohmvhhxgwouti.supabase.co');

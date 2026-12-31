@@ -1,6 +1,7 @@
 /*
- * Der Weg zum Server: drei Funktionen (supabase/tutto.sql), aufgerufen mit einfachem fetch – ohne Bibliothek.
- * Dazu alles rund um den Code eines Tischs und die Kennung eines Handys.
+ * Der Weg zum Server: ein paar Funktionen (supabase/tutto.sql), aufgerufen mit einfachem fetch – ohne Bibliothek.
+ * Hier stehen die drei des Online-Tischs, die der Freundesliste ruft js/freunde.js. Dazu alles rund um den Code
+ * eines Tischs, den Freundeslink und die Kennung eines Handys.
  */
 import { SERVER } from './config.js';
 
@@ -15,7 +16,8 @@ export class Serverfehler extends Error {
   }
 }
 
-async function rpc(name, params) {
+/** Ruft eine Funktion auf dem Server. Wirft Netzfehler (geht vorbei) oder Serverfehler (er hat Nein gesagt). */
+export async function rpc(name, params) {
   const abbruch = new AbortController();
   const uhr = setTimeout(() => abbruch.abort(), 10000);
   let res, text;
@@ -78,3 +80,7 @@ export function codeAus(text) {
 
 /** Die Adresse, mit der man an den Tisch kommt. Der Code steht hinter dem #, er erreicht keinen Server. */
 export const einladung = (code, basis) => `${String(basis).split('#')[0].split('?')[0]}#tisch=${code}`;
+
+/** Der Link in die eigene Freundesliste, und umgekehrt sein Zeichen aus einem Link oder dem Teil hinter # – oder ''. */
+export const freundesLink = (zeichen, basis) => `${String(basis).split('#')[0].split('?')[0]}#freund=${zeichen}`;
+export const freundAus = (text) => (String(text || '').trim().match(/freund=([0-9a-f]{20})(?![0-9a-z])/i) || ['', ''])[1].toLowerCase();

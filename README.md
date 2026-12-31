@@ -1,8 +1,8 @@
 # Tutto
 
 Das Würfel- und Kartenspiel Tutto als App fürs Handy: zusammen spielen, jeder am eigenen Gerät, oder allein
-gegen Bots in drei Stufen. Wer es nicht kennt, spielt die erste Runde als Tutorial. Auf Tobis eigenen Geräten
-rechnet ein Coach jede Entscheidung nach.
+gegen Bots in drei Stufen. Dazu eine Freundesliste mit Rangliste und eine Statistik. Wer Tutto nicht kennt, spielt
+die erste Runde als Tutorial. Auf Tobis eigenen Geräten rechnet ein Coach jede Entscheidung nach.
 
 **Live:** https://finanzdienste.github.io/Tutto/ (GitHub Pages von `main`)
 
@@ -60,6 +60,9 @@ das noch nicht“ – „Glaube bei Feuerwerk spielt der automatisch für einen�
 einen raus“. Beides war nach den Regeln richtig und sah trotzdem nach einem Fehler aus. Daraus wurde Fassung t9 (siehe
 „Feuerwerk und Straße“).
 
+Am selben Tag Tobi: „Lass doch machen dass man auch ne Freundesliste haben kann und dass Siege usw getrackt werden und
+so“. Daraus wurde Fassung t10 (siehe „Freundesliste“ und „Statistik“).
+
 ## So spielt die Familie
 
 1. Tobi öffnet die App, trägt seinen Namen ein und tippt **Tisch aufmachen**.
@@ -73,6 +76,8 @@ einen raus“. Beides war nach den Regeln richtig und sah trotzdem nach einem Fe
 4. Der Gastgeber setzt, wenn er will, Bots dazu (**Ändern** stellt ihre Stufe ein) und tippt **Spiel starten**.
 5. Wer dran ist, tippt **Karte ziehen**, dann die Würfel, die zur Seite sollen, und entscheidet. Alle anderen
    sehen denselben Ablauf auf ihrem Handy.
+6. Unter dem Ergebnis steht, wer noch nicht in der eigenen Freundesliste ist: **Hinzufügen** fragt ihn. Sagt er Ja,
+   sieht man sich gegenseitig in der Rangliste und lädt sich beim nächsten Mal mit einem Tipp an den Tisch ein.
 
 Als App aufs Handy: auf der Startseite oben **Installieren** (Band „Tutto als App“), in der Lobby „Als App
 installieren“. Mehr dazu unter „Als App aufs Handy“.
@@ -134,6 +139,14 @@ würfelt seins weiter in einem Stück durch – auch das eines Menschen, für de
   Feuerwerk weiter in einem Stück.
 - Der Coach bewertet dabei nichts, es gibt ja keine Wahl.
 
+Am selben Nachmittag kam aus der Familie: Man könne beim Feuerwerk doch „nen 3x2 liegen lassen und erneut würfeln“, und
+nach einem Tutto müsse die App fragen, ob man eine neue Karte ziehen möchte. Beides schließt die Spielregel des Verlags
+aus: Alles Gültige muss zur Seite, und nach einem Tutto geht es ohne neue Karte weiter. Schon die Ausgabe von 2004 sagt
+das ([ungarische Übersetzung](https://tarsasjatekok.com/files/common/6/66/66e/66edf80a926dbf9cd111229aea450255/aba13535-tutto-1.doc)).
+Die Regel bleibt also; seit t10 sagt die App sie dort, wo die Frage entsteht: im Satz unter den Würfeln (er wackelt, wenn
+man einen davon abwählen will), nach dem Tutto und unter „Regeln und Karten“. Eine Hausregel zum Einschalten ist Tobi
+angeboten (31.12.2026) und nicht gebaut.
+
 **Bei der Straße legen Leicht und Mittel alle neuen Zahlen zur Seite.** Pflicht ist nur eine, und eine ist oft sogar
 besser: Die übrigen Zahlen fehlen dann zwar noch, aber es rollen mehr Würfel, und mit denen trifft man eher die nächste.
 
@@ -166,14 +179,17 @@ Vanilla-ES-Module ohne Bauschritt, keine Abhängigkeiten zur Laufzeit.
 | `js/dom.js` | kleine Helfer: Würfel zeichnen, Blätter auf und zu (auch mit der Zurück-Taste und durch Wegziehen), kurze Meldung, `ruhig()` = keine Bewegung |
 | `js/melden.js` | was an Tobis Übersicht „Meine Apps“ geht: Zahlen ohne Namen, und nach „Okay“ Zeitpunkte und Ereignisse mit Namen; merkt ohne Netz vor |
 | `js/sitzung.js` | ein Handy an einem Tisch: `TrainingSitzung` (allein gegen Bots, lokal), `TutorialSitzung` (dasselbe mit festen Karten) und `OnlineSitzung` (Abgleich mit dem Server) |
-| `js/tisch.js` | der Tisch als JSON und jede Änderung daran (`tu`): Plätze, Bots, Start, Züge, Vertretung |
+| `js/tisch.js` | der Tisch als JSON und jede Änderung daran (`tu`): Plätze, Bots, Start, Züge, Vertretung; die Ergebnisse der letzten fünf Partien |
+| `js/statistik.js` | zählt jede Partie, die zu Ende ging, auf diesem Handy genau einmal, und rechnet Siege, Serien und Rekorde daraus |
+| `js/freunde.js` | die Freundesliste: der geheime Schlüssel, der Abgleich mit dem Server, was ohne Netz liegen bleibt |
+| `js/profil.js` | was man davon sieht: die Blätter „Freunde“, „Freund“ und „Deine Statistik“, die Karten mit Fragen und Einladungen |
 | `js/spiel.js` | die Regeln für zwei bis sechs Plätze; jede Aktion liefert „Bilder“ |
 | `js/bot.js` | der Bot in drei Stufen (Schwer: für zwei Plätze exakt der Solver, sonst gegen den Stärksten gerechnet) |
 | `js/coach.js` | bewertet und begründet Entscheidungen |
 | `js/logik.js`, `js/daten.js` | Würfel, Wahrscheinlichkeiten, Zug-Rechnung; die Tabelle des Solvers |
-| `js/netz.js`, `js/config.js` | die drei Aufrufe zum Server, Codes und Einladungen; Adresse und öffentlicher Schlüssel |
+| `js/netz.js`, `js/config.js` | der Weg zum Server, Codes, Einladungen und Freundeslinks; Adresse und öffentlicher Schlüssel |
 | `sw.js`, `manifest.webmanifest`, `bilder/` | Vorrat für den Betrieb ohne Netz; Installation, Kurzbefehl „Gegen Bots“, Bilder für den Installieren-Dialog |
-| `supabase/tutto.sql` | Tabellen und Funktionen der Online-Tische, darunter der Abschnitt „Nutzung“ (was die App meldet) |
+| `supabase/tutto.sql` | Tabellen und Funktionen der Online-Tische, darunter die Abschnitte „Nutzung“ (was die App meldet) und „Freunde“ |
 | `werkzeug/` | Solver (`solver.c`), Tabelle bauen (`daten_bauen.py`), Vergleichspartien (`partien.mjs`), Stärke der Stufen messen (`stufen.mjs`), Symbole (`icons.mjs`), Bilder für den Installieren-Dialog (`bilder.mjs`) |
 | `tests/` | siehe „Tests“ |
 
@@ -187,7 +203,9 @@ springt direkt zum Stand.
 t4 „Gegen Bots“ heißt – umbenannt ist nur, was man liest, sonst passten alte Stände und Übersichten nicht mehr.
 
 Auf dem Handy liegt (localStorage): `tutto.ich` (Kennung und Name), `tutto.tisch` (Code des letzten Tischs; mit
-`offen` eine Einladung, die noch auf Netz wartet), `tutto.ort` (wohin die App nach dem Neuladen zurückgeht),
+`offen` eine Einladung, die noch auf Netz wartet), `tutto.eingeladen` (eine Einladung, für die noch der Name fehlt),
+`tutto.statistik` (jede beendete Partie), `tutto.freunde` (der geheime Schlüssel, die Liste, wie sie zuletzt war, und
+was noch hinaus muss), `tutto.ort` (wohin die App nach dem Neuladen zurückgeht),
 `tutto.einst` (Tempo, Vibration, Stufe und Zahl der Bots), `tutto.training`, `tutto.coach`, `tutto.app` (ob die
 Startseite das Installieren noch anbietet), `tutto.tutorial` (`fertig` oder `weg`: durchgespielt oder abgewinkt),
 `tutto.da` (die App war schon einmal offen), `tutto.fassung` (welche Fassung zuletzt lief), `tutto.melden` (die Antwort auf „Darf Tobi sehen, wie du spielst?“,
@@ -219,7 +237,9 @@ So läuft der Abgleich (`js/sitzung.js`, geprüft in `tests/test-sitzung.mjs` ge
 - Eine eigene Aktion rechnet das Handy auf seinem Stand aus und schickt Stand und Bilder. War ein anderer
   schneller, kommt dessen Stand zurück, und die Aktion wird darauf neu gerechnet – oder sie passt nicht mehr.
 - Geht eine Antwort verloren, wird genau dasselbe noch einmal geschickt. Kam es beim ersten Mal doch an,
-  erkennt das Handy sein Zeichen im Stand wieder (`wids`, die letzten acht) und würfelt nicht noch einmal.
+  erkennt das Handy sein Zeichen im Stand wieder (`wids`, die letzten zwanzig; bis t9 acht) und würfelt nicht noch
+  einmal. War es so lange weg, dass auch das Zeichen fehlt, fällt die Aktion weg, statt im nächsten eigenen Zug eine
+  Karte zu ziehen (seit t10).
 - Bots würfeln erst, wenn das Handy alles Gezeigte abgespielt hat – sonst liefen sie allen davon. Ist der
   Gastgeber nicht da, übernimmt nach fünf Sekunden der Nächste am Tisch.
 - `f` im Stand ist das Format. Schreibt eine neuere App einen Tisch, den eine ältere nicht versteht, fasst die
@@ -239,11 +259,13 @@ Tobi, 30.12.2026: „Lass mal in die app noch ne Knopf einbauen "Einen Freund ei
 Freunde per WhatsApp einladen können.“ Bis t3 gab es nur in der Lobby einen Knopf, der das Teilen-Menü des
 Handys öffnete. Jetzt heißt er überall **Freunde einladen** und öffnet ein Blatt mit der fertigen Nachricht:
 
-- **Von der Startseite** geht die Adresse der App hinaus („Lust auf eine Runde Tutto? …“). Wer gleich zusammen
+- **Von der Startseite** geht die Adresse der App hinaus („Lust auf eine Runde Tutto? …“), seit t10 mit dem eigenen
+  Freundeslink, sobald man einen Namen hat (siehe „Freundesliste“). Wer gleich zusammen
   spielen will, tippt darunter **Tisch aufmachen und einladen**: Der Tisch geht auf, und dasselbe Blatt
   zeigt sofort dessen Link (seit t5; in t4 stand dort nur ein Satz, dass man das selbst tun soll).
 - **Aus der Lobby und aus dem Menü am Tisch** geht der Link an diesen Tisch hinaus („Komm an meinen
-  Tutto-Tisch. …“). Einladen dürfen alle am Tisch, nicht nur der Gastgeber.
+  Tutto-Tisch. …“). Einladen dürfen alle am Tisch, nicht nur der Gastgeber. Obenan stehen dort die eigenen Freunde
+  mit einem Knopf je Name: Bei ihnen geht es ohne WhatsApp.
 - **Per WhatsApp schicken** öffnet `https://wa.me/?text=…`: WhatsApp zeigt die Kontakte zur Auswahl, der Text steht
   schon da ([WhatsApp: Click to Chat](https://faq.whatsapp.com/5913398998672934)). Die App sieht dabei keine
   Kontakte und keine Telefonnummern. **Anders teilen** nimmt das Teilen-Menü (nur, wo es das gibt), **Link
@@ -255,10 +277,97 @@ wer es nach dem Tippen erwischte, saß allein an einem neuen Tisch. „Nicht jet
 
 **Kein Netz, wenn der Link aufgeht:** Die Einladung geht nicht verloren. Sie steht auf der Startseite („Deine
 Einladung wartet“), und sobald der Server wieder antwortet, geht es von selbst an den Tisch – aber nur, solange
-man auf der Startseite ist und nichts anderes tut (kein Blatt offen, kein Spiel, kein Tippen).
+man auf der Startseite ist und nichts anderes tut (kein Blatt offen, kein Spiel, kein Tippen). Seit t10 auch, wenn die
+App dazwischen neu geladen hat, und längstens drei Stunden lang; danach steht die Einladung noch da und wartet auf
+einen Tipp. Fehlt noch der Name, übersteht sie das Neuladen eine Stunde lang.
 
 Geprüft in `tests/test-einladen.mjs` (was in WhatsApp ankäme, und dass ein Freund mit genau diesem Text am Tisch
 landet; Teilen-Menü, Kopieren, Vormerken ohne Netz). Nicht prüfbar ohne echtes Handy: WhatsApp selbst.
+
+## Freundesliste
+
+Tobi, 31.12.2026: „Lass doch machen dass man auch ne Freundesliste haben kann und dass Siege usw getrackt werden und
+so“. Seit t10 (`js/freunde.js`, `js/profil.js`, SQL: Abschnitt „Freunde“ in `supabase/tutto.sql`):
+
+- Die Kachel **Freunde** auf der Startseite öffnet die Rangliste: du und deine Freunde, nach Siegen am Tisch, dahinter
+  die letzten sechs Plätze als Würfel und wer gerade da ist oder spielt. Ein Tipp auf einen Namen zeigt seine Siege und
+  Rekorde, wie oft wer von euch beiden vorn lag, und **An den Tisch einladen**.
+- **Einladen mit einem Tipp:** Sitzt man noch an keinem Tisch, geht einer auf. Der Freund sieht auf seiner Startseite
+  „Tobi lädt dich ein“ mit **Mitspielen**, mitten in einem Spiel gegen Bots nur eine Zeile. Das klappt, wenn er Tutto
+  gerade offen hat oder in den nächsten drei Stunden öffnet und am Tisch noch jemand ist. Sonst hilft der Link.
+
+**So kommt man hinein,** und zwar immer nur, wenn beide Ja sagen:
+
+1. Mit dem eigenen **Freundeslink**. Er steckt in „Freunde einladen“ auf der Startseite: Wer ihn antippt, wird gefragt
+   („Mit Tobi befreundet sein?“). Ihn zu verschicken ist das eigene Ja.
+2. Wer schon zusammen gespielt hat, steht unter dem Ergebnis und im Blatt „Freunde“ mit **Hinzufügen**. Der andere sieht
+   die Frage auf der Startseite, in der Lobby oder unter seinem Ergebnis.
+
+Ein Nein erfährt der andere nicht: Bei ihm steht weiter „Gefragt“, und fragt er noch einmal, kommt das nicht mehr an.
+Wer jemanden aus der Liste nimmt, verschwindet auch bei ihm, ohne Meldung. Fragt man ihn später selbst, geht es wieder.
+
+**Ohne Anmeldung.** Tobis Einladung an die Familie verspricht das. Statt eines Kontos denkt sich jedes Handy einmal einen
+geheimen Schlüssel aus (32 Zeichen, `tutto.freunde`). Daraus rechnen Handy und Server dieselben zwei Zeichen: die
+Kennung, unter der einen andere kennen (sie steht als `freund` am eigenen Platz am Tisch), und das Zeichen im
+Freundeslink. Der Schlüssel selbst steht nirgends in der Datenbank. Die Kehrseite: Die Liste gehört zu diesem Handy. Auf
+einem neuen, oder wenn jemand die Browserdaten löscht, fängt sie von vorn an. Auf dem iPhone sagt die App dazu, dass sie
+nur sicher bleibt, wenn Tutto auf dem Home-Bildschirm liegt (Safari räumt sonst nach sieben Tagen ohne Besuch auf).
+
+**Wer was sieht.** Beim Server liegt vom eigenen Handy nichts, solange man die Freundesliste nicht benutzt. Wer nur an
+einem Tisch saß, sieht nach, ob ihn jemand gefragt hat; das hinterlässt keine Spur. Erst wer fragt, Ja sagt oder seinen
+Link verschickt, hat dort ein Profil: Name, Siege und Rekorde (nur Zahlen), wann zuletzt da, ob er gerade am Tisch
+spielt. Das sehen nur Freunde; den Namen allein sehen auch die, die man fragt und die den Link haben. Keine einzelnen
+Partien, keine Namen anderer. „Freundesliste löschen“ nimmt alles weg, auch bei den Freunden, und danach gilt ein neuer
+Link. Tobis Übersicht hat damit nichts zu tun – steht er in der Liste, sieht er dort dasselbe wie jeder Freund; das sagt
+auch die Frage „Darf Tobi sehen, wie du spielst?“.
+
+**Ohne Netz** bleibt die Liste, wie sie zuletzt war. Fragen, antworten und entfernen gehen trotzdem: Sie stehen als
+„wartet auf Internet“ da und gehen von selbst hinaus. Kommt etwas doppelt an, ändert sich nichts. Den Link kann man auch
+ohne Netz verschicken – öffnet ihn jemand, bevor der Server ihn kennt, sieht dessen App einen Tag lang weiter nach. Nur
+an den Tisch einladen braucht Netz.
+
+Nachgesehen wird nur, solange die App vorn ist: alle zehn Sekunden auf der Startseite und in der Lobby, am Tisch alle
+dreißig. Wer weder Freunde hat noch je an einem Tisch saß, fragt den Server gar nicht.
+
+Auf dem Server: `tutto_profil`, `tutto_freund` (je Paar eine Zeile), `tutto_einladung`, ohne Zugriff von außen; hinein
+geht es nur mit dem Schlüssel über `tutto_freunde`, `tutto_freund_tun`, `tutto_freund_link` und `tutto_freunde_weg`. Die
+Siege zählt das Handy, der Server lässt nur Zahlen durch: Wer schummeln will, kann das – wie am Küchentisch. Grenzen:
+2.000 Profile, 200 neue am Tag, 100 Freunde und 30 offene Fragen je Profil, 20.000 Paare. Ein Profil fällt nach 400 Tagen
+ohne Lebenszeichen weg, eine Frage nach 60 Tagen, eine Einladung nach drei Stunden.
+
+**Ältere Fassungen am selben Tisch:** `freund` ist ein Feld mehr am Platz, das Format des Stands bleibt gleich. Wer noch
+t9 hat, hat dort keins und lässt sich erst nach seinem Update hinzufügen.
+
+Geprüft in `tests/test-sql-freunde.mjs` (wer was sieht, Nein bleibt unter sich, Link, Einladung, fremde Eingaben,
+Grenzen, Löschen), `tests/test-freunde.mjs` (mehrere Handys im Browser: Link ohne Namen, Frage nach der Partie,
+Rangliste, einladen, ohne Netz, verlorene Antworten, schmale Handys) und `tests/test-sql.mjs` (Rechte).
+
+## Statistik
+
+Seit t10 zählt jedes Handy mit, was aus den eigenen Partien wurde (`js/statistik.js`, Kachel **Statistik**): getrennt
+„Mit anderen“ und „Gegen Bots“ Siege, die letzten zehn Plätze, höchster Stand, bester Zug, längste Siegesserie und
+Tuttos; am Tisch dazu, wer im direkten Vergleich öfter vorn lag, gegen Bots die Siege je Stufe; und die letzten zwanzig
+Partien. Alles rechnet und liegt auf dem Handy, auch ohne Netz und ohne Freundesliste.
+
+- **Was zählt:** jede Partie, die zu Ende gespielt ist und in der man mindestens einmal selbst gewürfelt hat. Wer nur
+  dasaß, während ein Bot für ihn spielte, hat weder gewonnen noch verloren. Abgebrochenes zählt nicht.
+- „Mit anderen“ heißt: Mindestens ein anderer Mensch saß am Tisch. Allein mit Bots an einem Online-Tisch zählt als Spiel
+  gegen Bots.
+- **Der Rang:** Wer gewonnen hat, ist Erster, auch gemeinsam und auch mit dem Kleeblatt bei weniger Punkten; dahinter
+  zählen die Punkte (`raenge()` in `js/spiel.js`). So steht es seit t10 auch im Ergebnis – bis t9 stand nach einem
+  Kleeblatt der mit den meisten Punkten oben.
+- **Nie doppelt, nie verloren:** Jede Partie hat eine Kennung (am Tisch das Ende des Codes und ihre Nummer). Neuladen
+  oder ein zweites Fenster ändert nichts. Und wer den Schluss verpasst, weil sein Handy weg war und der Gastgeber gleich
+  die nächste gestartet hat, zählt sie beim Zurückkommen nach: Der Tisch trägt die letzten fünf Ergebnisse mit (`fertig`).
+- **Von früher** kommt die Bilanz gegen Bots mit (Spiele und Siege, bis t9 beim Coach gemerkt). Partien am Tisch vor t10
+  hat niemand gemerkt.
+- 400 Partien liegen einzeln da, ältere wandern in die Summen; es fehlt dann nur ihre Zeile unter „Letzte Partien“.
+- „Zurücksetzen“ stellt alles auf null, auf Nachfrage.
+
+Ein Rang ist überall ein **Würfel**: Am Tisch sitzen höchstens sechs. Eine 1 ist ein Sieg und golden umrandet.
+
+Geprüft in `tests/test-statistik.mjs` (Rang, Serien, Rekorde, doppelt, verpasst, alter Stand, lange Listen, kaputte
+Ergebnisse vom Tisch), `tests/test-tisch.mjs` (`fertig`), `tests/test-sitzung.mjs` und `tests/test-freunde.mjs`.
 
 ## Der Solver
 
@@ -365,7 +474,8 @@ anderen.“ Bis t2 hatte jeder den Coach. Jetzt gilt:
   beim nächsten Öffnen von Tutto weg; meldet er sich an, ist er da. Das gilt je Browser: Die über Chrome
   installierte App teilt sich den Speicher mit Chrome, nicht mit Samsung Internet.
 - **Alle anderen** spielen dasselbe ohne Coach: kein Urteil nach der Entscheidung, keine Gewinnchance in der
-  Kopfzeile, kein Verlauf der Entscheidungen, am Ende kein „davon optimal“. Die Bilanz (Partien, Siege) bleibt.
+  Kopfzeile, kein Verlauf der Entscheidungen, am Ende kein „davon optimal“. Die Bilanz (Partien, Siege) bleibt; seit
+  t10 kommt sie aus der Statistik.
   Im Blatt „Gegen Bots“ und in den Regeln fehlen die Sätze über den Coach (`[data-coach]`).
 - Das ist ausgeblendet, nicht geheim: Das Repo ist öffentlich, `js/coach.js` und die Tabelle des Solvers
   liegen weiter bei jedem im Vorrat. Wer in seinem Browser den Eintrag von Hand anlegt, hat den Coach auch.
@@ -448,6 +558,9 @@ Ohne Netz bleibt alles auf dem Gerät (`tutto.melden`, höchstens 300 Zeitpunkte
 und geht beim Ereignis `online`, beim Zurückkommen, mit dem nächsten Zeitpunkt und beim nächsten Start hinaus.
 Doppelt kommt nichts an: Der Server nimmt je Gerät, zwei Minuten und Ort eine Zeile, und jedes Ereignis und
 jede Zählung hat eine zufällige Nummer. Auch ein „Lieber nicht“ ohne Netz wird vorgemerkt.
+
+Die Freundesliste (seit t10) ist davon getrennt: andere Kennung, andere Tabellen, und Tobi sieht darin nur, was jeder
+Freund sieht. Weil er dort auch ohne „Okay“ Siege sieht, wenn man ihn hinzufügt, steht das im Blatt mit der Frage.
 
 Gemeldet wird nur von echten Geräten: an der Live-Adresse und nicht aus einem ferngesteuerten Browser
 (`echt()`); ein Entwicklerrechner und die Tests melden nichts, außer ein Test schaltet es ein.
@@ -559,6 +672,8 @@ installierte Paket, das iPhone.
 
 - Was die App an Tobis Übersicht meldet, bleibt ohne Netz auf dem Gerät und geht von selbst nach (siehe „Was
   Tobi von der Nutzung sieht“).
+- Die Statistik zählt auf dem Handy, ganz ohne Netz. Die Freundesliste zeigt den letzten Stand, und was man dort tippt,
+  geht später hinaus (siehe „Freundesliste“).
 
 **Der Fehler von t4** (30.12.2026, nach etwa 45 Minuten behoben): Bis t5 kam die Seite „erst vom Netz“, der Code aber
 aus dem Vorrat. Beim ersten Öffnen nach einem Update lief so die neue Seite mit dem alten Code. Solange nur etwas
@@ -582,21 +697,26 @@ unterwegs war, leer wieder angelegt hat. Bis t7 sah der Worker nur nach, ob es i
 Moment noch zu tun, überhört Chrome die erste Bitte manchmal und lässt den neuen fünf Minuten warten (an „Frag mal“
 gemessen: bei 6 von 30 Updates; mit der zweiten Bitte bei keinem).
 
+**t10** (31.12.2026): Steht der Cursor gerade in einem Feld, lädt sich die App erst neu, wenn man es verlässt. Sonst traf
+es jemanden, der zu einer Einladung seinen Namen eintippt: halber Name, und die Einladung war weg.
+
 Geprüft in `tests/test-offline.mjs` (Server wirklich abgeschaltet) und `tests/test-update.mjs` (Updates mit echtem
 Service Worker: von einer Fassung bis t5, auf die nächste, halb ausgeliefert, weggeräumter Vorrat, ohne Netz, eine
-Fassung, die nicht anläuft, zwei Fassungen in der offenen App).
+Fassung, die nicht anläuft, zwei Fassungen in der offenen App, mitten im Tippen).
 
 ## Tests
 
-`node tests/lauf.mjs` (alles, gut drei Minuten) und `npm run lint`. Jeder Test ist ein eigenes Programm.
+`node tests/lauf.mjs` (alles, gut vier Minuten) und `npm run lint`. Jeder Test ist ein eigenes Programm.
 
 | Test | Was er prüft |
 |---|---|
 | `test-logik` | Auswahlen, Wahrscheinlichkeiten, Zug-Rechnung, Tabelle, Stichprobe der Vergleichsfälle |
 | `test-spiel` | jede Karte, Plus/Minus und Ende mit mehreren Plätzen, Stapel, Bilder, 200 Zufallspartien |
 | `test-bot` | zu zweit gleich dem Solver; Partien mit zwei bis sechs Bots; klare Lagen mit mehreren Plätzen; Leicht und Mittel: regelgerecht, richtig am Ziel, schwächer; Straße: wer was zur Seite legt |
-| `test-tisch` | Bots mit Stufen: wer sie einstellen darf, Ablösen und Einspringen, Tische aus älteren Fassungen, ein bis drei Bots allein |
+| `test-tisch` | Bots mit Stufen: wer sie einstellen darf, Ablösen und Einspringen, Tische aus älteren Fassungen, ein bis drei Bots allein; Feuerwerk von Mensch und Bot; die letzten fünf Ergebnisse |
+| `test-statistik` | zählt jede Partie genau einmal: Rang, Serien, Rekorde, gegen wen; verpasster Schluss, alter Stand, lange Listen |
 | `test-sql` | `supabase/tutto.sql` in einem echten Postgres (PGlite): Versionen, Bilder, Grenzen, Rechte; Nutzung: Melden, Vergessen, Zählen, Trigger, nichts doppelt |
+| `test-sql-freunde` | die Freundesliste auf dem Server: wer was sieht, ein Nein bleibt unter sich, Link, Einladungen, fremde Eingaben, Grenzen, Löschen |
 | `test-sitzung` | mehrere Handys ohne Browser gegen das echte SQL: ganze Partien, verlorene Antworten, Gastgeber fällt aus, jemand geht, jemand steigt ein, Tisch weg, neuere Fassung; ohne Server: ein und drei Bots, alte Spielstände, Tutorial |
 | `test-app` | Vorrat des Service Workers vollständig, alle Elemente da, Manifest installierbar (Bilder, Kurzbefehl), nichts von fremden Servern, keine Schlüssel |
 | `test-start` | der Name bleibt (Neuladen, neues Fenster, Umbenennen, zweite Einladung ohne Frage); Installieren: Band, „Später“, Schritte je Gerät, nachgestellter Dialog des Browsers, als App nichts davon; „Neu bei Tutto?“, der Becher, Kurzbefehl |
@@ -605,6 +725,7 @@ Fassung, die nicht anläuft, zwei Fassungen in der offenen App).
 | `test-training` | gegen Bots im Browser mit vorgegebenen Karten und Würfen: Stufen, ein bis drei Bots, Weiterspielen, Überspringen; auf Tobis Gerät sagt der Coach, was der Solver sagt; alle anderen spielen ohne Coach |
 | `test-feuerwerk` | Feuerwerk von Hand, allein und am Tisch; die Erklärung bei der Straße; schmale Handys: Die Würfel verdecken nichts |
 | `test-melden` | was an Tobis Übersicht geht: die Frage, „Okay“ und „Lieber nicht“, eine Partie am Tisch, Spiele gegen Bots, ohne Netz, verlorene Antwort, nichts doppelt, nichts von Testgeräten |
+| `test-freunde` | mehrere Handys im Browser: Freundeslink, Frage nach der Partie, Ja und Nein, Rangliste, einladen mit einem Tipp, ohne Netz, verlorene Antworten, jede Partie zählt auf jedem Handy einmal, Löschen, schmale Handys |
 | `test-online` | vier Handys im Browser: Einladung, Lobby, Bots und ihre Stufe, Partie, jemand ist weg, Einsteigen, Ergebnis, nochmal, Verlassen |
 | `test-update` | eine neue Fassung auf Geräten, die schon eine haben: nie zwei gemischt, kein Fehler, Name und Stand bleiben |
 | `test-offline` | App, Tutorial, Bots in jeder Stufe und Coach ohne Server; Link kopieren; gemerkter Name, Anleitung zum Installieren und Kurzbefehl ohne Netz; Meldungen bleiben auf dem Gerät |
@@ -698,6 +819,12 @@ Stand 30.12.2026 (Fassungen t4 bis t6: Freunde einladen, Bots in drei Stufen, Tu
 - Nicht geprüft, weil es ein echtes Handy braucht: WhatsApp selbst, das Teilen-Menü, Vibrieren, Zurück-Taste und
   Safari auf dem iPhone.
 
+Stand 31.12.2026 (Fassung t9: Feuerwerk von Hand, Straße):
+
+- Am Server hat sich nichts geändert. An der Live-Adresse mit einem Browser, der t8 im Vorrat hatte: erst t8, nach vier
+  Sekunden von selbst t9, kein Fehler; beim nächsten Öffnen gleich t9. Danach ein Feuerwerk mit vorgegebenen Würfen von
+  Hand gespielt und die Straße eines Bots auf Schwer mit ihrer Erklärung gesehen.
+
 ## Gestaltung
 
 Tobi, 30.12.2026: „alles soll so richtig smooth und gut durchdesigned sein“. Seit t4 gilt „Spieltisch“ für die ganze
@@ -717,6 +844,9 @@ App (`css/tutto.css`, Kommentar oben):
   eine Größenabfrage auf die Höhe in CSS hier nicht griff). Bei 360 Pixeln Breite passt ein Spiel gegen einen Bot
   ab 560 Höhe ohne Wischen auf den Bildschirm, gegen drei ab 620, das Tutorial ab 640.
 - Bots heißen Blechi, Schraube, Funke, Zahnrad und Robo, damit sie niemand für ein Familienmitglied hält.
+- **Ein Rang ist ein Würfel** (Freundesliste, Statistik): eins bis sechs Augen für Platz eins bis sechs, die Siege golden
+  umrandet wie die ausgewählten Würfel am Tisch. Die eigene Bilanz liegt auf dem Filz. Wer gerade da ist, hat einen
+  grünen Punkt am Kopf, und daneben steht es auch.
 
 **Bewegung antwortet auf etwas**, sie schmückt nicht: Würfel rollen und landen, was zur Seite kommt, fliegt dorthin,
 Punkte zählen hoch, Karten drehen sich um, Tutto und Niete bekommen einen Stempel, wer gewinnt, auf den regnet es
@@ -744,7 +874,11 @@ Handgriff (60 Bilder je Sekunde), einzelne längere Aufgaben bis 0,25 s direkt n
   freizuschalten (bräuchte eine Anmeldung).
 - Mitschreiben einzelner Würfe und Entscheidungen der Mitspieler, und Namen in Tobis Übersicht ohne das „Okay“
   dessen, der spielt.
-- Töne und Mitteilungen aufs gesperrte Handy.
+- Töne und Mitteilungen aufs gesperrte Handy – auch nicht, wenn ein Freund einlädt: Die Einladung sieht, wer Tutto offen
+  hat oder bald öffnet.
+- Freunde nach Namen suchen, eine Rangliste aller Spieler, Nachrichten unter Freunden. Man findet sich über den Link oder
+  am Tisch.
 - Eine App im Play Store oder App Store (siehe „Als App aufs Handy“) – Tutto wird aus dem Browser installiert.
-- Der Name auf einem Konto statt auf dem Handy: Es gibt keine Anmeldung, also merkt ihn sich jedes Gerät selbst.
+- Name, Freundesliste und Statistik auf einem Konto statt auf dem Handy: Es gibt keine Anmeldung, also merkt sich jedes
+  Gerät alles selbst. Auf einem neuen Handy fängt man von vorn an.
 - Schutz gegen Schummeln am eigenen Tisch (siehe „Online-Tisch“).

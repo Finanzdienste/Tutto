@@ -31,9 +31,9 @@ await gegenBots(s, { stufe: 'schwer' });
 await weiterMit(s, 6);
 check('Feuerwerk: Der erste Wurf liegt da, und es wartet auf mich', (await s.locator('#karte').getAttribute('data-art')) === 'feuerwerk' && (await text(s, '#zugpunkte')) === '0' && /Du bist dran/.test(await text(s, '#ansage')));
 gleich('alles Gültige ist schon ausgewählt, der Rest liegt blasser da', [await gedrueckt(s), await s.evaluate(() => [...document.querySelectorAll('#wurf .w')].map((w) => (w.classList.contains('tot') ? 1 : 0)).join(''))], ['100000', '011111']);
-check('es geht nur Weiterwürfeln, mit einem Satz dazu', (await text(s, '#k-rechts')) === 'Weiterwürfeln 5 Würfel' && !(await s.locator('#k-links').isVisible()) && !(await s.locator('#alle-knopf').isVisible()) && /bis eine Niete kommt/.test(await text(s, '#wurf-hinweis')));
+check('es geht nur Weiterwürfeln, mit einem Satz dazu', (await text(s, '#k-rechts')) === 'Weiterwürfeln 5 Würfel' && !(await s.locator('#k-links').isVisible()) && !(await s.locator('#alle-knopf').isVisible()) && (await text(s, '#wurf-hinweis')) === 'Beim Feuerwerk muss alles Gültige zur Seite, bis eine Niete kommt.');
 await s.locator('#wurf [data-pos="0"]').click();
-gleich('abwählen geht nicht: Laut Regel muss alles Gültige zur Seite', await gedrueckt(s), '100000');
+gleich('abwählen geht nicht: Laut Regel muss alles Gültige zur Seite – der Satz, der das sagt, wackelt mit', [await gedrueckt(s), await s.evaluate(() => document.getElementById('wurf-hinweis').classList.contains('wackelt'))], ['100000', true]);
 await s.waitForTimeout(400);
 check('es würfelt nicht von selbst weiter', (await s.locator('#wurf .w[data-pos]').count()) === 6 && (await text(s, '#zugpunkte')) === '0');
 await s.click('#k-rechts');
@@ -45,7 +45,7 @@ gleich('neu geladen: dasselbe Feuerwerk, derselbe Wurf', [await text(s, '#zugpun
 await gibVor(s, [...W(1), ...W(2, 2, 3, 3, 4, 6), K('strasse'), ...W(1, 2, 3, 3, 4, 4), ...W(1, 5, 1, 1, 1), ...W(1, 1, 1, 1), K('200'), ...W(1, 2, 2, 3, 3, 4)]);
 await s.click('#k-rechts');
 await weiterMit(s, 1);
-check('der letzte Würfel zählt: Es steht da, dass danach alle sechs kommen', /Tutto/.test(await text(s, '#wurf-hinweis')) && (await text(s, '#k-rechts')) === 'Weiterwürfeln 6 Würfel' && (await text(s, '#zugpunkte')) === '1.150');
+check('der letzte Würfel zählt: Es steht da, dass es mit allen sechs weitergeht und keine neue Karte kommt', (await text(s, '#wurf-hinweis')) === 'Tutto! Beim Feuerwerk geht es ohne neue Karte weiter, mit allen sechs.' && (await text(s, '#k-rechts')) === 'Weiterwürfeln 6 Würfel' && (await text(s, '#zugpunkte')) === '1.150');
 // Was am Tisch zu lesen ist, während der Bot spielt: mitschreiben, bis ich wieder dran bin.
 await s.evaluate(() => { window.__zeilen = []; new MutationObserver(() => { const t = document.getElementById('wurf-hinweis').textContent; if (t && window.__zeilen.at(-1) !== t) window.__zeilen.push(t); }).observe(document.getElementById('wurf-hinweis'), { childList: true, characterData: true, subtree: true }); });
 await s.click('#k-rechts');
@@ -59,7 +59,7 @@ check('Schwer legt nur eine raus – und es steht dabei, warum', zeilen.some((z)
 check('… einmal, danach wieder kurz', zeilen.filter((z) => /legt nur/.test(z)).length === 1, zeilen);
 await s.click('#menue-knopf');
 await s.click('#blatt-menue [data-blatt="blatt-regeln"]');
-check('die Regeln sagen beides: beim Feuerwerk nichts zu wählen, und warum Schwer bei der Straße so spielt', /zu wählen gibt es nichts/.test(await text(s, '#blatt-regeln')) && /Das ist kein Fehler/.test(await text(s, '#blatt-regeln')) && /Mindestens eine davon/.test(await text(s, '#blatt-regeln')));
+check('die Regeln sagen beides: beim Feuerwerk nichts zu wählen und nach einem Tutto keine neue Karte, und warum Schwer bei der Straße so spielt', /zu wählen gibt es nichts\. Auch nach einem Tutto geht es weiter, ohne neue Karte/.test(await text(s, '#blatt-regeln')) && /So steht es in der Spielregel des Verlags/.test(await text(s, '#blatt-regeln')) && /Das ist kein Fehler/.test(await text(s, '#blatt-regeln')) && /Mindestens eine davon/.test(await text(s, '#blatt-regeln')));
 await s.click('#blatt-regeln [data-zu]');
 await gibVor(s, [K('stop'), K('strasse'), ...W(1, 2, 3, 3, 4, 4), ...W(1, 1), K('200'), ...W(1, 2, 2, 3, 3, 4)]);
 await s.click('#menue-knopf');
