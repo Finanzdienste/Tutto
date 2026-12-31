@@ -114,6 +114,9 @@ Aufbau stehen ausführlich in README.md: vor größeren Änderungen den passende
   deutlich anders aus, die Bilder für den Installieren-Dialog neu machen: `node werkzeug/bilder.mjs`.
   Was im Manifest steht (Name, Symbole, Kurzbefehle), kommt bei installierten Apps erst nach Tagen an – nichts
   bauen, das ein neues Manifest voraussetzt.
+- Es gilt die Spielregel des Verlags, keine Hausregeln (Tobi, 31.12.2026: „Ne wir wollen nach den offiziellen Regeln
+  spielen“). Sagt jemand aus der Familie, etwas laufe falsch: erst in der Regel nachlesen (PDF, Link im README oben), dann
+  antworten. Passt es zur Regel und wirkt trotzdem wie ein Fehler, sagt die App es an der Stelle, wo die Frage entsteht.
 - Regeln und Rechnung gehören zusammen: `js/logik.js`, `js/daten.js` und `werkzeug/solver.c` rechnen mit
   denselben Regeln. Wer eine Regel ändert, muss den Solver neu laufen lassen und `js/daten.js` neu bauen
   (README „Der Solver“) – sonst urteilt der Coach falsch. `js/daten.js` nie von Hand ändern.

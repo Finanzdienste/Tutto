@@ -96,6 +96,11 @@ Was unterwegs passieren kann:
 
 ## Regeln
 
+Es gilt die Spielregel des Verlags, ohne Hausregeln. Tobi, 31.12.2026: „Ne wir wollen nach den offiziellen Regeln
+spielen“ (auf das Angebot, beim Feuerwerk eine Hausregel zum Einschalten zu bauen). An dem Tag noch einmal Satz für Satz
+gegen die Ausgabe von 2024 gelesen: Es passt alles, bis auf eine Abweichung mit Absicht – allein gegen Bots wird vor jeder
+Karte neu gemischt (unten, „Stapel“).
+
 So spielt die App. Wo die gedruckte Regel Spielraum lässt, steht die Entscheidung dabei.
 
 - Sechs Würfel. Einzeln zählen nur die 1 (100) und die 5 (50). Drei gleiche **aus einem Wurf** sind ein
@@ -144,8 +149,8 @@ nach einem Tutto müsse die App fragen, ob man eine neue Karte ziehen möchte. B
 aus: Alles Gültige muss zur Seite, und nach einem Tutto geht es ohne neue Karte weiter. Schon die Ausgabe von 2004 sagt
 das ([ungarische Übersetzung](https://tarsasjatekok.com/files/common/6/66/66e/66edf80a926dbf9cd111229aea450255/aba13535-tutto-1.doc)).
 Die Regel bleibt also; seit t10 sagt die App sie dort, wo die Frage entsteht: im Satz unter den Würfeln (er wackelt, wenn
-man einen davon abwählen will), nach dem Tutto und unter „Regeln und Karten“. Eine Hausregel zum Einschalten ist Tobi
-angeboten (31.12.2026) und nicht gebaut.
+man einen davon abwählen will), nach dem Tutto und unter „Regeln und Karten“. Eine Hausregel zum Einschalten wollte Tobi
+nicht („Regeln“).
 
 **Bei der Straße legen Leicht und Mittel alle neuen Zahlen zur Seite.** Pflicht ist nur eine, und eine ist oft sogar
 besser: Die übrigen Zahlen fehlen dann zwar noch, aber es rollen mehr Würfel, und mit denen trifft man eher die nächste.
@@ -866,6 +871,7 @@ Handgriff (60 Bilder je Sekunde), einzelne längere Aufgaben bis 0,25 s direkt n
 ## Bewusst nicht gebaut
 
 - Ein Handy, das reihum geht (Tobi wollte: jeder am eigenen).
+- Hausregeln, auch nicht zum Einschalten (Tobi, 31.12.2026: „wir wollen nach den offiziellen Regeln spielen“).
 - Bots, die ab und zu absichtlich Unsinn machen (siehe „Bots“), und die Wahl der Stufe mitten in einer Partie.
 - Zugriff aufs Adressbuch zum Einladen: Die Kontakte sucht man in WhatsApp aus, die App sieht sie nie.
 - Das Tutorial für jede einzelne Karte: Es zeigt Bonus und Stop, den Rest erklärt „Regeln und Karten“ mit Bildern.
